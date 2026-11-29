@@ -34,7 +34,7 @@ on-device tests have been run.
 | 20 | Tests | Core, app (Robolectric) and Python | See below |
 | 21 | Documentation | README and docs/* | Done |
 | 22 | Reproducible APK | `./gradlew :app:assembleDebug` | Done |
-| 23 | In-app updates | `UpdateManager`: GitHub Releases check, ABI-matched APK, SHA-256 and package/versionCode checks, PackageInstaller session; `release.yml` publishes signed APKs on `v*` tags | Done, **NOT VERIFIED end to end** (no release published yet) |
+| 23 | In-app updates | `UpdateManager`: GitHub Releases check, ABI-matched APK, SHA-256 and package/versionCode checks, PackageInstaller session; `release.yml` publishes signed APKs on `v*` tags | Done. Release v0.1.0 published (signed locally by `scripts/release.sh`). In-app download and install **NOT VERIFIED** |
 
 ## Test results
 
@@ -50,7 +50,7 @@ on-device tests have been run.
 | Criterion | Status | Evidence / note |
 |---|---|---|
 | Successful installation | PASSED (emulator) | Release x86_64 APK installed and launched on an Android 14 emulator (`dls34`, google_apis x86_64); wizard and Settings rendered. Not yet on a phone. |
-| Update check | PASSED (emulator) | "Check now" reached GitHub; with no public release it showed "No release found. If the repository is private, add a read-only token." Download and install of a real release NOT VERIFIED. |
+| Update check | PASSED (emulator) | "Check now" reached GitHub; with no public release it showed "No release found. If the repository is private, add a read-only token." Release v0.1.0 is now published. Its x86_64 APK passed the `.sha256` check and installed over a 0.0.9 debug build signed with the same key (`adb install -r`, versionCode 9 to 100), so the signing and versionCode chain works. The in-app download and PackageInstaller path NOT VERIFIED: it needs a token in the app while the repository is private. |
 | Overlay visibility and movement | NOT VERIFIED | Implemented. Needs a device. |
 | Permission handling | NOT VERIFIED | The wizard checks overlay, notifications, accessibility and projection live. |
 | Screen capture | NOT VERIFIED | Implemented. Needs a device. |
@@ -90,8 +90,9 @@ on-device tests have been run.
   the ONNX export is not loaded by the app. The dataset ships no pretrained weights.
 - **Capture loss** pauses the agent. RESUME (or START) asks for capture consent again and then continues the same session.
   Android requires that new consent; it cannot be skipped.
-- **Updates** need a published, release-signed GitHub release. A phone with a differently signed build (such as an
-  earlier debug APK) must uninstall it once. While the repository is private, the updater needs a read-only token.
+- **Updates**: debug and release builds now share the release key, and versionCode follows versionName. A phone with a
+  build signed by another key must uninstall it once. While the repository is private, the updater needs a read-only
+  token. CI signing secrets are not set; releases are published from this machine with `scripts/release.sh`.
 - **APK size** is large (93 MB arm64) because of OpenCV, which is used only for resize and colour conversion.
 - Gestures go through `dispatchGesture`. Latency and multitouch behaviour vary by device and were not measured.
 
