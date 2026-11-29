@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DLS Autopilot</string>
+    <string name="accessibility_label">DLS Autopilot input</string>
+    <string name="accessibility_description">Lets DLS Autopilot perform touch gestures (joystick and buttons) on your behalf while you have started the autopilot from its floating panel, and tells it which app is in the foreground so it only acts inside Dream League Soccer. It does not read screen content or text through accessibility. You can stop it at any time with PAUSE or EMERGENCY STOP, or by turning this service off.</string>
+</resources>
