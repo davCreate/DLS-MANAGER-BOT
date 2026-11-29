@@ -80,10 +80,11 @@ Updates install only when they are signed with the same key as the installed app
    Add the GitHub Actions secrets `DLS_KEYSTORE_BASE64` (`base64 -w0 keystore/dls-release.jks`), `DLS_KEYSTORE_PASSWORD`,
    `DLS_KEY_ALIAS` and `DLS_KEY_PASSWORD`.
 2. Push a tag: `git tag v0.2.0 && git push origin v0.2.0`. `.github/workflows/release.yml` runs the tests, builds signed
-   release APKs (versionCode = major*10000 + minor*100 + patch), and publishes them with their `.sha256` files.
+   release APKs (versionCode = major*10000 + minor*100 + patch; local builds use the same rule), and publishes them with their `.sha256` files.
 3. Phones running a release-signed build pick it up on their next check.
 
-A build signed with a different key (for example an earlier debug APK) has to be uninstalled once before the first
+Debug builds are signed with the same release key when `keystore.properties` exists, so they update cleanly too. A build
+signed with any other key (for example a debug APK built before this change) has to be uninstalled once before the first
 release-signed APK can be installed.
 
 Local signed build: `./gradlew :app:assembleRelease -PappVersionName=0.2.0 -PappVersionCode=200`.

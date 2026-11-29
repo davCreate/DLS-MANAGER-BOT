@@ -25,8 +25,11 @@ android {
         minSdk = 29
         targetSdk = 35
         // Release builds pass -PappVersionName=0.2.0 -PappVersionCode=2 (the CI workflow derives them from the tag).
-        versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
-        versionName = (findProperty("appVersionName") as String?) ?: "0.1.0"
+        val vName = (findProperty("appVersionName") as String?) ?: "0.1.0"
+        val (vMajor, vMinor, vPatch) = (vName.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 } + listOf(0, 0, 0)).take(3)
+        // Same rule as the release workflow: major*10000 + minor*100 + patch.
+        versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: (vMajor * 10000 + vMinor * 100 + vPatch)
+        versionName = vName
         // GitHub repository whose Releases the in-app updater checks.
         buildConfigField("String", "UPDATE_REPO", "\"davCreate/DLS-MANAGER-BOT\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -46,6 +49,10 @@ android {
     }
 
     buildTypes {
+        // Debug builds use the release key too when it is available, so a debug install can be updated by a release.
+        debug {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
         release {
             signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = false
