@@ -36,14 +36,23 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
       - name: Restore signing key
+        id: key
         env:
           KEYSTORE_B64: ${{ secrets.DLS_KEYSTORE_BASE64 }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          test -n "$KEYSTORE_B64" || { echo "DLS_KEYSTORE_BASE64 secret missing"; exit 1; }
+          # A release already published from a local build (scripts/release.sh) is left alone.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Release $GITHUB_REF_NAME already exists; nothing to do."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::DLS_KEYSTORE_BASE64 secret not set; publish with scripts/release.sh instead."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           mkdir -p keystore
           echo "$KEYSTORE_B64" | base64 -d > keystore/dls-release.jks
 
       - name: Test and build
+        if: steps.key.outputs.skip != 'true'
         env:
           DLS_KEYSTORE_FILE: keystore/dls-release.jks
           DLS_KEYSTORE_PASSWORD: ${{ secrets.DLS_KEYSTORE_PASSWORD }}
@@ -55,6 +64,7 @@ jobs:
             -PappVersionName=${{ steps.ver.outputs.name }} -PappVersionCode=${{ steps.ver.outputs.code }} --console=plain
 
       - name: Rename and checksum
+        if: steps.key.outputs.skip != 'true'
         run: |
           mkdir -p out
           for f in app/build/outputs/apk/release/*.apk; do
@@ -66,6 +76,7 @@ jobs:
           ls -l out
 
       - name: Publish release
+        if: steps.key.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

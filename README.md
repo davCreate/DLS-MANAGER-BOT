@@ -77,9 +77,10 @@ sent. If the repository is private, GitHub returns 404 to anonymous requests: pa
 Updates install only when they are signed with the same key as the installed app.
 1. One-time: the release key is `keystore/dls-release.jks`, with its passwords in `keystore.properties`. Both are git-ignored.
    **Back them up**: if the key is lost, installed copies can no longer be updated, only uninstalled and reinstalled.
-   Add the GitHub Actions secrets `DLS_KEYSTORE_BASE64` (`base64 -w0 keystore/dls-release.jks`), `DLS_KEYSTORE_PASSWORD`,
+   Optional, for CI releases: add the GitHub Actions secrets `DLS_KEYSTORE_BASE64` (`base64 -w0 keystore/dls-release.jks`), `DLS_KEYSTORE_PASSWORD`,
    `DLS_KEY_ALIAS` and `DLS_KEY_PASSWORD`.
-2. Push a tag: `git tag v0.2.0 && git push origin v0.2.0`. `.github/workflows/release.yml` runs the tests, builds signed
+2. Without CI secrets: `scripts/release.sh 0.2.0` builds, signs and publishes the release from this machine; the key
+   never leaves it. With the secrets set: push a tag instead. `git tag v0.2.0 && git push origin v0.2.0`. `.github/workflows/release.yml` runs the tests, builds signed
    release APKs (versionCode = major*10000 + minor*100 + patch; local builds use the same rule), and publishes them with their `.sha256` files.
 3. Phones running a release-signed build pick it up on their next check.
 
