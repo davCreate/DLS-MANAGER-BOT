@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dlsautopilot.DlsAutopilotApp
+import com.dlsautopilot.core.policy.ManagerMentality
 import com.dlsautopilot.core.state.GameState
 import com.dlsautopilot.engine.AgentState
 import com.dlsautopilot.engine.EngineStatus
@@ -60,6 +61,7 @@ fun OverlayPanel(
 ) {
     val app = DlsAutopilotApp.instance
     val st by app.engine.status.collectAsState()
+    val settings by app.settings.settings.collectAsState()
     val msg by AutopilotService.message.collectAsState()
     var expanded by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
@@ -106,10 +108,23 @@ fun OverlayPanel(
             }
             PanelButton("EMERGENCY STOP", Palette.Red, Modifier.weight(1.4f)) { app.engine.emergencyStop() }
         }
+        if (st.agent == AgentState.RUNNING) {
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                PanelButton("✕ MISTAKE", Palette.Amber, Modifier.weight(1f)) { app.engine.flagUserFeedback(isError = true) }
+                PanelButton("✓ GOOD", Palette.Green, Modifier.weight(1f)) { app.engine.flagUserFeedback(isError = false) }
+                val nextMentality = ManagerMentality.entries[(settings.managerMentality.ordinal + 1) % ManagerMentality.entries.size]
+                PanelButton("TAC: ${settings.managerMentality.shortLabel()}", Palette.Cyan, Modifier.weight(1f)) {
+                    app.settings.update { it.copy(managerMentality = nextMentality) }
+                }
+            }
+        }
         if (msg.isNotEmpty()) Text(msg, color = Palette.Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
 
         AnimatedVisibility(expanded) {
             Column(Modifier.padding(top = 6.dp)) {
+                StatRow("Manager tactic", st.effectiveMentality?.let { "${it.name} (${st.mentalityReason})" } ?: "—")
+                StatRow("Mistakes logged", st.mistakesLogged.toString())
                 StatRow("Tactical mode", st.mode?.name ?: "—")
                 StatRow("Possession", st.possession?.let { "${it.name} (${pct(st.possessionConfidence)})" } ?: "—")
                 StatRow("Detection conf.", pct(st.detectionConfidence))
@@ -144,6 +159,10 @@ private fun OverlaySettings() {
         SettingSlider("Movement sensitivity", s.movementSensitivity, 0.3f..1.5f, "%.2f".format(s.movementSensitivity)) { v -> repo.update { it.copy(movementSensitivity = v) } }
         SettingSlider("Action duration", s.actionDurationMs.toFloat(), 100f..800f, "${s.actionDurationMs} ms") { v -> repo.update { it.copy(actionDurationMs = v.toInt()) } }
         SettingSlider("Detection threshold", s.confidenceThreshold, 0.3f..0.9f, pct(s.confidenceThreshold)) { v -> repo.update { it.copy(confidenceThreshold = v) } }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Manager auto-advance (HT/FT)", color = Palette.Text, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Switch(checked = s.managerAutoAdvance, onCheckedChange = { v -> repo.update { it.copy(managerAutoAdvance = v) } })
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Debug mode", color = Palette.Text, fontSize = 11.sp, modifier = Modifier.weight(1f))
             Switch(checked = s.debugMode, onCheckedChange = { v -> repo.update { it.copy(debugMode = v) } })
@@ -208,6 +227,14 @@ private fun gameLine(st: EngineStatus): String {
     val blocked = if (g.onlineBlocked) " · ONLINE BLOCKED" else ""
     val playing = if (g.state == GameState.PLAYING) "" else " · inputs off"
     return "game: ${g.state} ${pct(g.confidence)}$playing$blocked"
+}
+
+private fun ManagerMentality.shortLabel() = when (this) {
+    ManagerMentality.AUTO -> "AUTO"
+    ManagerMentality.DEFENSIVE -> "DEF"
+    ManagerMentality.BALANCED -> "BAL"
+    ManagerMentality.ATTACKING -> "ATT"
+    ManagerMentality.ALL_OUT_ATTACK -> "ALL"
 }
 
 private fun pct(v: Float) = "${(v * 100).toInt()}%"

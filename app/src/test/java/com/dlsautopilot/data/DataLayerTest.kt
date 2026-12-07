@@ -5,11 +5,18 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.dlsautopilot.core.calibration.CalibrationProfile
+import com.dlsautopilot.core.learning.ContextualModel
+import com.dlsautopilot.core.learning.ErrorImprovementResult
 import com.dlsautopilot.core.learning.EvaluatedDecision
 import com.dlsautopilot.core.learning.LearningUpdate
+import com.dlsautopilot.core.learning.MistakeType
 import com.dlsautopilot.core.learning.OutcomeLabel
 import com.dlsautopilot.core.learning.ParamChange
+import com.dlsautopilot.core.learning.PitchZone
+import com.dlsautopilot.core.learning.PressureLevel
+import com.dlsautopilot.core.learning.SituationKey
 import com.dlsautopilot.core.model.Possession
+import com.dlsautopilot.core.policy.ManagerMentality
 import com.dlsautopilot.core.policy.PolicyParams
 import com.dlsautopilot.core.policy.SemanticButton
 import com.dlsautopilot.core.policy.TacticalMode
@@ -161,11 +168,39 @@ class DataLayerTest {
     }
 
     @Test fun settingsPersistAcrossInstances() {
-        SettingsRepository(ctx).update { it.copy(aggressiveness = 0.9f, debugMode = true, decisionHz = 99f, gamePackages = "a, b") }
+        SettingsRepository(ctx).update {
+            it.copy(
+                aggressiveness = 0.9f, debugMode = true, decisionHz = 99f, gamePackages = "a, b",
+                managerMentality = ManagerMentality.ATTACKING, managerAutoAdvance = true,
+            )
+        }
         val s = SettingsRepository(ctx).settings.value
         assertEquals(0.9f, s.aggressiveness)
         assertTrue(s.debugMode)
         assertEquals(12f, s.decisionHz)
         assertEquals(listOf("a", "b"), s.packages())
+        assertEquals(ManagerMentality.ATTACKING, s.managerMentality)
+        assertTrue(s.managerAutoAdvance)
+    }
+
+    @Test fun errorImprovementPersistsContextualModel() {
+        val repo = PolicyRepository(db)
+        val base = repo.ensureBaseline()
+        val sit = SituationKey(PitchZone.FINAL_THIRD, Possession.OURS, PressureLevel.PRESSURED)
+        val model = ContextualModel().record(sit, TacticalMode.SHOOT, -1.5f, true)
+            .record(sit, TacticalMode.SHOOT, -1.5f, true)
+            .record(sit, TacticalMode.SHOOT, -1.5f, true)
+        val res = ErrorImprovementResult(
+            params = PolicyParams(shootMinY = 0.70f),
+            model = model,
+            changes = listOf(ParamChange("shootMinY", "0.62", "0.70", "bad shots")),
+            mistakeCounts = mapOf(MistakeType.BAD_SHOT to 3),
+            samplesUsed = 5,
+            note = "fixed bad shots",
+        )
+        repo.appendErrorImprovement(base, res, listOf(1L), null, activate = true)
+        val loadedModel = repo.activeContextualModel()
+        assertTrue(loadedModel.penaltyFor(sit, TacticalMode.SHOOT) > 0.3f)
+        assertEquals(0.70f, repo.activeParams().shootMinY, 1e-4f)
     }
 }

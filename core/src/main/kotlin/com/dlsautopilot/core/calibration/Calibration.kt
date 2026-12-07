@@ -25,10 +25,19 @@ data class CalibrationProfile(
     val buttonB: NPoint,
     val buttonBRadius: Float,
     val minimap: NormRect,
+    val buttonC: NPoint? = null,
     val extras: Map<String, NPoint> = emptyMap(),
     /** True only after the user confirmed every position in the calibration editor. */
     val userConfirmed: Boolean = false,
 ) {
+    /** Returns calibrated C button or a sensible default above/left of A and B for older profiles. */
+    fun effectiveButtonC(): NPoint = buttonC ?: NPoint(
+        ((buttonA.x + buttonB.x) * 0.5f - 0.08f).coerceIn(0.5f, 0.98f),
+        (buttonB.y - 0.14f).coerceIn(0.2f, 0.95f),
+    )
+
+    /** Returns calibrated manager continue/next button or default bottom-right tap target. */
+    fun effectiveContinuePoint(): NPoint = extras[EXTRA_CONTINUE] ?: NPoint(0.86f, 0.88f)
     fun validate(): List<String> {
         val errs = ArrayList<String>()
         fun inScreen(p: NPoint, n: String) {
@@ -37,6 +46,7 @@ data class CalibrationProfile(
         inScreen(joystickCenter, "joystick")
         inScreen(buttonA, "A button")
         inScreen(buttonB, "B button")
+        buttonC?.let { inScreen(it, "C button") }
         if (joystickRadius !in 0.03f..0.4f) errs += "joystick radius out of range"
         if (buttonBRadius !in 0.02f..0.2f) errs += "B radius out of range"
         if (!minimap.isValid()) errs += "minimap rectangle invalid"
@@ -55,6 +65,8 @@ data class CalibrationProfile(
     }
 
     companion object {
+        const val EXTRA_CONTINUE = "manager_continue"
+
         // AutoDLS 1280x720 reference layout (measured on the dataset atlas, see docs/VISION.md).
         private const val REF_W = 1280f
         private const val REF_H = 720f
@@ -82,6 +94,8 @@ data class CalibrationProfile(
                 buttonB = NPoint(nxRight(1050.5f), ny(639.5f)),
                 buttonBRadius = 55f / REF_H,
                 minimap = NormRect(nx(572f) , ny(475f), nx(572f + 135f), ny(475f + 197f)),
+                buttonC = NPoint(nxRight(1040f), ny(485f)),
+                extras = mapOf(EXTRA_CONTINUE to NPoint(0.86f, 0.88f)),
                 userConfirmed = false,
             )
         }

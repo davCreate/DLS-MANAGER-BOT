@@ -2,8 +2,12 @@ package com.dlsautopilot.data
 
 import android.content.Context
 import com.dlsautopilot.core.calibration.CalibrationProfile
+import com.dlsautopilot.core.learning.ContextualModel
+import com.dlsautopilot.core.learning.ErrorImprovementResult
 import com.dlsautopilot.core.learning.EvaluatedDecision
 import com.dlsautopilot.core.learning.LearningUpdate
+import com.dlsautopilot.core.learning.MistakeType
+import com.dlsautopilot.core.policy.ManagerMentality
 import com.dlsautopilot.core.policy.PolicyParams
 import com.dlsautopilot.core.policy.UserTuning
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +33,8 @@ data class AppSettings(
     /** Our team is shown on the right side of the scoreboard (swap OCR score sides). */
     val ourScoreOnRight: Boolean = false,
     val autoApplyAdaptiveUpdates: Boolean = true,
+    val managerMentality: ManagerMentality = ManagerMentality.AUTO,
+    val managerAutoAdvance: Boolean = false,
     val recordDebugScreenshots: Boolean = false,
     val activeCalibration: String = "",
     val wizardCompleted: Boolean = false,
@@ -113,6 +119,12 @@ class PolicyRepository(private val db: AppDatabase) {
     fun paramsOf(v: PolicyVersionEntity): PolicyParams =
         runCatching { AppJson.decodeFromString<PolicyParams>(v.paramsJson) }.getOrDefault(PolicyParams())
 
+    fun activeContextualModel(): ContextualModel = contextualModelOf(active())
+
+    fun contextualModelOf(v: PolicyVersionEntity): ContextualModel =
+        runCatching { AppJson.decodeFromString<AdaptiveTrainingData>(v.trainingConfigJson).contextualModel }
+            .getOrDefault(ContextualModel())
+
     fun all() = dao.all()
 
     fun switchTo(id: Long) {
@@ -133,7 +145,7 @@ class PolicyRepository(private val db: AppDatabase) {
             PolicyVersionEntity(
                 modelId = "baseline-heuristic", version = "0.1.0-a${count + 1}", kind = "ADAPTIVE", parentId = parent.id,
                 createdAt = System.currentTimeMillis(), paramsJson = AppJson.encodeToString(update.params),
-                trainingConfigJson = """{"method":"rule-based bounded parameter adaptation","samples":${update.samplesUsed}}""",
+                trainingConfigJson = AppJson.encodeToString(AdaptiveTrainingData("rule-based bounded parameter adaptation", update.samplesUsed)),
                 datasetProvenance = "local experience, sessions ${sessionIds.joinToString(",")}",
                 evaluationJson = metricsJson, compatibility = "core-api 1; minimap 135x197; pitch coords",
                 changesJson = AppJson.encodeToString(update.changes), active = false, note = update.note,
@@ -142,7 +154,40 @@ class PolicyRepository(private val db: AppDatabase) {
         if (activate) dao.switchTo(id)
         return id
     }
+
+    /** Appends an error-and-improvement version derived from [parent], preserving its [ContextualModel]. */
+    fun appendErrorImprovement(
+        parent: PolicyVersionEntity,
+        result: ErrorImprovementResult,
+        sessionIds: List<Long>,
+        metricsJson: String?,
+        activate: Boolean,
+    ): Long {
+        val count = dao.all().count { it.kind == "ERROR_IMPROVEMENT" || it.kind == "ADAPTIVE" }
+        val id = dao.insert(
+            PolicyVersionEntity(
+                modelId = "manager-error-improvement", version = "0.2.0-e${count + 1}", kind = "ERROR_IMPROVEMENT", parentId = parent.id,
+                createdAt = System.currentTimeMillis(), paramsJson = AppJson.encodeToString(result.params),
+                trainingConfigJson = AppJson.encodeToString(
+                    AdaptiveTrainingData("error-and-improvement + contextual bandit", result.samplesUsed, result.model, result.mistakeCounts)
+                ),
+                datasetProvenance = "local experience, sessions ${sessionIds.joinToString(",")}",
+                evaluationJson = metricsJson, compatibility = "core-api 2; minimap 135x197; pitch coords",
+                changesJson = AppJson.encodeToString(result.changes), active = false, note = result.note,
+            )
+        )
+        if (activate) dao.switchTo(id)
+        return id
+    }
 }
+
+@Serializable
+data class AdaptiveTrainingData(
+    val method: String = "",
+    val samples: Int = 0,
+    val contextualModel: ContextualModel = ContextualModel(),
+    val mistakeCounts: Map<MistakeType, Int> = emptyMap(),
+)
 
 fun EvaluatedDecision.toEntity(sessionId: Long, policyId: Long, playersJson: String?) = DecisionEntity(
     sessionId = sessionId, policyVersionId = policyId, ts = ts, mode = mode.name, moveX = moveX, moveY = moveY,

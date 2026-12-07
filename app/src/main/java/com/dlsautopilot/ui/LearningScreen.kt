@@ -73,7 +73,8 @@ fun LearningScreen() {
         }
     }
     val active = policies.firstOrNull { it.active }
-    val learningEvents = events.filter { it.type.startsWith("learning") || it.type.startsWith("policy") }
+    val activeCtx = remember(active) { active?.let { app.policies.contextualModelOf(it) } }
+    val learningEvents = events.filter { it.type.startsWith("learning") || it.type.startsWith("policy") || it.type.startsWith("feedback") }
 
     ScreenColumn {
         Text("Learning", color = Palette.Green, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -86,22 +87,28 @@ fun LearningScreen() {
                 "and the outcome observed afterwards. No full-resolution screenshots are stored.", color = Palette.Muted, fontSize = 11.sp)
         }
 
-        Card("2 · Adaptive parameter updates", Palette.Cyan) {
+        Card("2 · Error-and-Improvement learning", Palette.Cyan) {
             KV("Active policy", active?.let { "${it.modelId} ${it.version} (${it.kind})" } ?: "—")
             KV("Auto-activate new versions", if (settings.autoApplyAdaptiveUpdates) "on" else "off (kept as candidates)")
             KV("Versions stored", policies.size.toString())
-            Text("After each session with enough observed outcomes, a small set of interpretable parameters (e.g. shot range, pass frequency, " +
-                "action duration, tackle rate) may move by a bounded step. Every change records its evidence and is stored as a new version; " +
-                "the baseline is never modified.", color = Palette.Muted, fontSize = 11.sp)
+            Text("At half-time, match end, or on live 'Mistake' feedback, the bot diagnoses errors (bad shots, turnovers, " +
+                "dispossessions, missed tackles) into a contextual situation-action table and refines policy parameters.", color = Palette.Muted, fontSize = 11.sp)
+            val worst = activeCtx?.worstEntries(4).orEmpty()
+            if (worst.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text("Top avoided mistake patterns:", color = Palette.Amber, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                worst.forEach { (k, st) ->
+                    Text("• $k: ${st.errors}/${st.attempts} errors (avg reward %.2f)".format(st.emaReward), color = Palette.Text, fontSize = 10.sp)
+                }
+            }
             val latest = learningEvents.firstOrNull()
             KV("Latest learning update", latest?.let { fmt.format(Date(it.ts)) } ?: "none yet")
             if (latest != null) Text(latest.message, color = Palette.Text, fontSize = 11.sp)
         }
 
         Card("3 · Neural-network training", Palette.Amber) {
-            Text("No neural network has been trained on this device. v0.1 ships no pretrained model. " +
-                "The optional offline Python pipeline (training/) can train an imitation-learning model from exported data " +
-                "on a computer; an exported ONNX model is not yet loaded by the app.", color = Palette.Text, fontSize = 12.sp)
+            Text("No neural network is trained on-device. The optional offline Python pipeline (training/) can train " +
+                "an imitation-learning / AWR model from exported data on a PC.", color = Palette.Text, fontSize = 12.sp)
         }
 
         Card("Performance trend (last sessions)") {

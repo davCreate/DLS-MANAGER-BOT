@@ -42,7 +42,7 @@ object Diagnostics {
                     if (page.isEmpty()) break
                     for (d in page) {
                         val btn = when (mapping.map(SemanticButton.valueOf(d.button))) {
-                            PhysicalButton.A -> "a"; PhysicalButton.B -> "b"; PhysicalButton.NONE -> "none"
+                            PhysicalButton.A -> "a"; PhysicalButton.B -> "b"; PhysicalButton.C -> "c"; PhysicalButton.NONE -> "none"
                         }
                         val poss = when (d.possessionBefore) { "OURS" -> 1; "THEIRS" -> -1; else -> 0 }
                         val o = buildJsonObject {

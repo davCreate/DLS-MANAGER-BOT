@@ -8,9 +8,12 @@ import com.dlsautopilot.core.calibration.CalibrationProfile
 import com.dlsautopilot.core.calibration.DirectionEstimator
 import com.dlsautopilot.core.image.RgbImage
 import com.dlsautopilot.core.learning.AdaptiveLearner
+import com.dlsautopilot.core.learning.ErrorImprovementLearner
 import com.dlsautopilot.core.learning.EvaluatedDecision
 import com.dlsautopilot.core.learning.OutcomeEvaluator
+import com.dlsautopilot.core.learning.OutcomeLabel
 import com.dlsautopilot.core.learning.PerformanceMetrics
+import com.dlsautopilot.core.learning.SituationKey
 import com.dlsautopilot.core.model.GameObservation
 import com.dlsautopilot.core.model.MinimapObservation
 import com.dlsautopilot.core.model.Possession
@@ -19,11 +22,17 @@ import com.dlsautopilot.core.pipeline.PerceptionPipeline
 import com.dlsautopilot.core.policy.AgentAction
 import com.dlsautopilot.core.policy.BaselinePolicy
 import com.dlsautopilot.core.policy.ButtonMapping
+import com.dlsautopilot.core.policy.ManagerDirector
+import com.dlsautopilot.core.policy.ManagerMentality
+import com.dlsautopilot.core.policy.ManagerScreenAction
+import com.dlsautopilot.core.policy.MatchContext
 import com.dlsautopilot.core.policy.PhysicalButton
+import com.dlsautopilot.core.policy.PolicyParams
 import com.dlsautopilot.core.policy.TacticalMode
 import com.dlsautopilot.core.state.GameState
 import com.dlsautopilot.core.state.GameStateMachine
 import com.dlsautopilot.core.state.StateSnapshot
+import com.dlsautopilot.core.vision.HudText
 import com.dlsautopilot.core.vision.PossessionClassifier
 import com.dlsautopilot.data.AppJson
 import com.dlsautopilot.data.EventEntity
@@ -69,6 +78,10 @@ data class EngineStatus(
     val directionConfident: Boolean = false,
     val sessionId: Long? = null,
     val sessionDecisions: Int = 0,
+    val effectiveMentality: ManagerMentality? = null,
+    val mentalityReason: String = "",
+    val clockSec: Int? = null,
+    val mistakesLogged: Int = 0,
     val note: String = "",
 )
 
@@ -111,6 +124,8 @@ class AutopilotEngine(private val app: DlsAutopilotApp) {
     private val evaluator = OutcomeEvaluator()
     private val direction = DirectionEstimator()
     private val learner = AdaptiveLearner()
+    private val errorLearner = ErrorImprovementLearner()
+    private val manager = ManagerDirector()
     val ocr = OcrEngine()
 
     private val _status = MutableStateFlow(EngineStatus())
@@ -126,6 +141,10 @@ class AutopilotEngine(private val app: DlsAutopilotApp) {
     private var calibrationScreen = 0 to 0
     private var lastDecisionAt = 0L
     private var lastAction: AgentAction? = null
+    private var lastObservation: GameObservation? = null
+    private var baseParams = PolicyParams()
+    private var halfTimeAdaptedThisMatch = false
+    private var mistakesLogged = 0
     private var lastJoystick: Vec2? = null
     private var prevBallForDirection: Vec2? = null
     private var lastOcrAt = 0L
@@ -190,11 +209,14 @@ class AutopilotEngine(private val app: DlsAutopilotApp) {
             // Never leave an earlier session open (e.g. START pressed while PAUSED).
             if (sessionId != null) endSession("restarted")
             calibration = cal
-            policy.reset(); evaluator.reset()
+            policy.reset(); evaluator.reset(); manager.reset()
             val active = app.policies.active()
-            policy.params = app.policies.paramsOf(active)
+            baseParams = app.policies.paramsOf(active)
+            policy.params = baseParams
+            policy.contextualModel = app.policies.activeContextualModel()
             sessionPolicyId = active.id
             framesProcessed = 0; framesBallValid = 0; framesPlaying = 0; sessionDecisions = 0; lastScore = null
+            halfTimeAdaptedThisMatch = false; mistakesLogged = 0
             sessionId = app.db.sessions().insert(MatchSessionEntity(startedAt = System.currentTimeMillis(), policyVersionId = active.id))
             _status.value = _status.value.copy(agent = AgentState.RUNNING, sessionId = sessionId, sessionDecisions = 0,
                 note = "running policy ${active.version}")
@@ -248,7 +270,63 @@ class AutopilotEngine(private val app: DlsAutopilotApp) {
     }
 
     fun reloadPolicy() {
-        scope.launch { policy.params = app.policies.activeParams() }
+        scope.launch {
+            val active = app.policies.active()
+            baseParams = app.policies.paramsOf(active)
+            policy.params = baseParams
+            policy.contextualModel = app.policies.activeContextualModel()
+        }
+    }
+
+    /**
+     * Live error-and-improvement feedback from the overlay ("Mistake" or "Good Play").
+     * Immediately updates the contextual model in memory and records the sample in Room.
+     */
+    fun flagUserFeedback(isError: Boolean) {
+        scope.launch {
+            val a = lastAction ?: return@launch
+            val o = lastObservation ?: return@launch
+            val sit = SituationKey.fromObservation(o)
+            val reward = if (isError) -2.5f else 1.5f
+            if (sit != null && a.mode != TacticalMode.UNCERTAIN) {
+                policy.contextualModel = policy.contextualModel.record(sit, a.mode, reward, isError, alpha = 0.35f)
+            }
+            val evaluated = EvaluatedDecision(
+                ts = System.currentTimeMillis(),
+                mode = a.mode,
+                moveX = a.move.x,
+                moveY = a.move.y,
+                button = a.button,
+                durationMs = a.durationMs,
+                confidence = a.confidence,
+                ballX = o.ball.takeIf { it.valid }?.position?.x,
+                ballY = o.ball.takeIf { it.valid }?.position?.y,
+                ballConf = o.ball.confidence,
+                possessionBefore = o.possession.possession,
+                possessionConf = o.possession.confidence,
+                ballXAfter = o.ball.takeIf { it.valid }?.position?.x,
+                ballYAfter = o.ball.takeIf { it.valid }?.position?.y,
+                possessionAfter = o.possession.possession,
+                scoreDeltaOurs = null,
+                scoreDeltaTheirs = null,
+                outcome = if (isError) OutcomeLabel.FAILURE else OutcomeLabel.SUCCESS,
+                reward = reward,
+                reason = if (isError) "USER_FLAGGED: ${a.reason}" else "USER_GOOD: ${a.reason}",
+                teammates = o.teammates.size,
+                opponents = o.opponents.size,
+            )
+            if (sessionId != null) {
+                pendingWrites.add(evaluated)
+                flushDecisions()
+            }
+            if (isError) mistakesLogged++
+            val tag = if (isError) "mistake flagged" else "good play confirmed"
+            event("feedback", "$tag on ${a.mode.name} (${sit?.wireKey() ?: "unknown"})")
+            _status.value = _status.value.copy(
+                mistakesLogged = mistakesLogged,
+                note = "$tag: ${a.mode.name.lowercase()}",
+            )
+        }
     }
 
     private fun releaseInputs(reason: String, halt: Boolean = false) {
@@ -321,9 +399,17 @@ class AutopilotEngine(private val app: DlsAutopilotApp) {
         }
 
         // Decide and act.
+        val clockSec = ocr.lastText.takeIf { it.isNotEmpty() }?.let(HudText::parseClock)
+        val directive = manager.direct(
+            s.managerMentality,
+            s.tuning(),
+            baseParams,
+            MatchContext(obs.score?.ours, obs.score?.theirs, clockSec, snap.state, res.cues.ocrCues),
+        )
         var actionText = _status.value.currentAction
         val running = _status.value.agent == AgentState.RUNNING
         if (running && acc != null && cal != null && snap.allowsGameplay(s.confidenceThreshold)) {
+            halfTimeAdaptedThisMatch = false
             val intervalMs = (1000f / s.decisionHz).toLong()
             if (now - lastDecisionAt >= intervalMs) {
                 // Learn the joystick -> pitch rotation from our own dribbling.
@@ -335,8 +421,10 @@ class AutopilotEngine(private val app: DlsAutopilotApp) {
                 prevBallForDirection = if (obs.ball.valid) obs.ball.position else null
 
                 lastDecisionAt = now
-                val action = policy.decide(obs, s.tuning())
+                policy.params = directive.adjustedParams
+                val action = policy.decide(obs, directive.adjustedTuning)
                 lastAction = action
+                lastObservation = obs
                 evaluator.onDecision(action, obs)
                 sessionDecisions++
                 actionText = execute(action, cal, frame.screenW, frame.screenH)
@@ -346,6 +434,17 @@ class AutopilotEngine(private val app: DlsAutopilotApp) {
             lastJoystick = null
             prevBallForDirection = null
             actionText = "released: ${snap.state}"
+        } else if (running && acc != null && cal != null) {
+            // Half-time error-and-improvement check + manager auto-advance on HT/FT/KICK_OFF (offline only).
+            if (snap.state == GameState.HALF_TIME && !halfTimeAdaptedThisMatch && sessionId != null) {
+                halfTimeAdaptedThisMatch = true
+                adapt(sessionId!!, null, "half-time")
+            }
+            if (manager.screenAction(snap.state, snap.sinceMs, now, res.cues.ocrCues, snap.onlineBlocked, s.managerAutoAdvance) == ManagerScreenAction.TAP_CONTINUE) {
+                val pt = cal.effectiveContinuePoint().toPx(frame.screenW, frame.screenH)
+                acc.gestures.pressButton("CONTINUE", pt.x, pt.y, 90L)
+                actionText = "manager: continue (${snap.state})"
+            }
         } else if (running && cal == null) {
             actionText = "no confirmed calibration"
         }
@@ -364,6 +463,10 @@ class AutopilotEngine(private val app: DlsAutopilotApp) {
             currentAction = actionText,
             directionDeg = direction.angleDeg(), directionConfident = direction.confident,
             sessionDecisions = sessionDecisions,
+            effectiveMentality = directive.effectiveMentality,
+            mentalityReason = directive.reason,
+            clockSec = clockSec,
+            mistakesLogged = mistakesLogged,
         )
 
         // Debug snapshot (~3 Hz) and optional low-resolution screenshots (1 Hz, capped count).
@@ -391,7 +494,12 @@ class AutopilotEngine(private val app: DlsAutopilotApp) {
         }
         val phys = mapping.map(action.button)
         if (phys != PhysicalButton.NONE) {
-            val pt = (if (phys == PhysicalButton.A) cal.buttonA else cal.buttonB).toPx(sw, sh)
+            val pt = when (phys) {
+                PhysicalButton.A -> cal.buttonA
+                PhysicalButton.B -> cal.buttonB
+                PhysicalButton.C -> cal.effectiveButtonC()
+                PhysicalButton.NONE -> cal.buttonB
+            }.toPx(sw, sh)
             g.pressButton(phys.name, pt.x, pt.y, action.buttonHoldMs.toLong().coerceAtLeast(40))
         }
         inputsActive = true
@@ -438,19 +546,25 @@ class AutopilotEngine(private val app: DlsAutopilotApp) {
         _status.value = _status.value.copy(sessionId = null)
     }
 
-    /** Bounded, interpretable parameter adaptation over recent local experience. Never trains a network. */
-    private fun adapt(sid: Long, metricsJson: String) {
+    /** Error-and-improvement adaptation over recent local experience (never trains a neural net). */
+    private fun adapt(sid: Long, metricsJson: String?, trigger: String = "session-end") {
         val experience = app.db.decisions().latest(600).map { it.toEvaluated() }
         val active = app.policies.active()
-        val update = learner.update(app.policies.paramsOf(active), experience)
-        if (update.changes.isEmpty()) {
-            event("learning", "no parameter change: ${update.note} (${update.samplesUsed} samples)")
+        val result = errorLearner.learn(app.policies.paramsOf(active), policy.contextualModel, experience)
+        policy.contextualModel = result.model
+        if (!result.improved) {
+            event("learning", "[$trigger] no change: ${result.note}")
             return
         }
         val auto = app.settings.settings.value.autoApplyAdaptiveUpdates
-        val id = app.policies.appendAdaptive(active, update, listOf(sid), metricsJson, activate = auto)
-        if (auto) policy.params = update.params
-        event("learning", "new adaptive version id=$id (${update.changes.size} changes, ${if (auto) "activated" else "not activated"})")
+        val id = app.policies.appendErrorImprovement(active, result, listOf(sid), metricsJson, activate = auto)
+        if (auto) {
+            baseParams = result.params
+            policy.params = baseParams
+        }
+        val totalMistakes = result.mistakeCounts.values.sum()
+        mistakesLogged = totalMistakes
+        event("learning", "[$trigger] v$id (${result.changes.size} fixes, $totalMistakes mistakes, ${if (auto) "activated" else "candidate"})")
     }
 
     private fun event(type: String, message: String) {

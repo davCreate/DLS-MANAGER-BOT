@@ -1,5 +1,7 @@
 package com.dlsautopilot.core.policy
 
+import com.dlsautopilot.core.learning.ContextualModel
+import com.dlsautopilot.core.learning.SituationKey
 import com.dlsautopilot.core.model.GameObservation
 import com.dlsautopilot.core.model.Possession
 import com.dlsautopilot.core.model.Vec2
@@ -22,10 +24,14 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
             field = value.clamp()
         }
 
+    /** Learned situation-action error penalties; consulted live to avoid repeating mistakes. */
+    var contextualModel: ContextualModel = ContextualModel()
+
     private var lastShotTs = -1_000_000L
     private var lastPassTs = -1_000_000L
     private var lastPressTs = -1_000_000L
     private var lastTackleTs = -1_000_000L
+    private var lastSwitchTs = -1_000_000L
     private var progressRefTs = 0L
     private var progressRefY = Float.NaN
     private var stuckTurns = 0
@@ -36,6 +42,7 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
         lastPassTs = -1_000_000L
         lastPressTs = -1_000_000L
         lastTackleTs = -1_000_000L
+        lastSwitchTs = -1_000_000L
         progressRefY = Float.NaN
         stuckTurns = 0
         stuckUntilTs = 0L
@@ -84,8 +91,16 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
             return AgentAction(TacticalMode.SUPPORT_ATTACK, run, SemanticButton.NONE, 0, duration, conf, "pass in flight: run forward")
         }
 
+        val sit = SituationKey.fromObservation(obs)
+        val shootPenalty = contextualModel.penaltyFor(sit, TacticalMode.SHOOT)
+        val dribblePenalty = maxOf(
+            contextualModel.penaltyFor(sit, TacticalMode.ATTACK),
+            contextualModel.penaltyFor(sit, TacticalMode.APPROACH_GOAL),
+        )
+        val passPenalty = contextualModel.penaltyFor(sit, TacticalMode.PASS)
+
         val toGoal = (Vec2.OPPONENT_GOAL - ball)
-        val shootMinY = p.shootMinY - 0.08f * (agg - 0.5f) * 2f
+        val shootMinY = (p.shootMinY - 0.08f * (agg - 0.5f) * 2f + 0.08f * shootPenalty).coerceIn(0.40f, 0.85f)
         // SHOOT: inside the shooting zone, conservative cooldown.
         if (ball.y >= shootMinY && abs(ball.x) <= p.shootMaxAbsX && ts - lastShotTs > 2500) {
             lastShotTs = ts
@@ -95,11 +110,22 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
                 "in shooting zone (y=%.2f, x=%.2f)".format(ball.y, ball.x))
         }
 
-        // PASS: under pressure with an open teammate ahead.
+        // CROSS / LOFTED PASS (C button): from wide attacking positions into the box or across pitch.
+        if (abs(ball.x) > 0.48f && ball.y > 0.35f && ts - lastPassTs > 1500 && p.crossPreference >= 0.25f) {
+            val crossTarget = bestCrossTarget(obs, ball)
+            if (crossTarget != null) {
+                lastPassTs = ts
+                return AgentAction(TacticalMode.PASS, (crossTarget - ball).normalized() * gain, SemanticButton.CROSS, 160, duration, conf,
+                    "wide zone cross towards teammate (x=%.2f, y=%.2f)".format(ball.x, ball.y))
+            }
+        }
+
+        // PASS: under pressure with an open teammate ahead (or sooner if dribbling has high error penalty here).
         val presser = obs.nearestOpponentTo(ball)
-        val pressured = presser != null && presser.position.dist(ball) < p.passPressureRadius &&
+        val effectivePressureRadius = p.passPressureRadius * (if (dribblePenalty > 0.35f && passPenalty < dribblePenalty) 1f + 0.6f * dribblePenalty else 1f)
+        val pressured = presser != null && presser.position.dist(ball) < effectivePressureRadius &&
             (presser.position - ball).dot(toGoal.normalized()) > -0.02f
-        if (pressured && ts - lastPassTs > 1500 && p.passPreference >= 0.2f) {
+        if (pressured && ts - lastPassTs > 1500 && p.passPreference >= 0.2f && passPenalty < 0.75f) {
             val target = bestPassTarget(obs, ball)
             if (target != null) {
                 lastPassTs = ts
@@ -129,6 +155,13 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
                 obs.opponents.none { distToSegment(it.position, start, mate.position) < p.passLaneClearance }
             }
             .maxByOrNull { it.position.y - 0.3f * it.position.dist(ball) }
+            ?.position
+    }
+
+    private fun bestCrossTarget(obs: GameObservation, ball: Vec2): Vec2? {
+        return obs.teammates
+            .filter { it.position.dist(ball) in 0.25f..0.95f && it.position.y >= ball.y - 0.05f && abs(it.position.x) < abs(ball.x) }
+            .maxByOrNull { it.position.y - 0.2f * abs(it.position.x) }
             ?.position
     }
 
@@ -186,9 +219,12 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
         val pressRadius = p.pressRadius * (0.8f + 0.4f * agg)
 
         if (d <= pressRadius) {
+            val sit = SituationKey.fromObservation(obs)
+            val defPenalty = contextualModel.penaltyFor(sit, TacticalMode.RECOVER_BALL)
             val toBall = (intercept(me, ball, obs.ball.velocity) - me).normalized()
             val tackleRadius = p.tackleRadius * (0.8f + 0.4f * agg)
-            if (d <= tackleRadius && ts - lastTackleTs > p.tackleCooldownMs && agg >= 0.25f) {
+            val tackleCooldown = (p.tackleCooldownMs * (1f + 0.5f * defPenalty)).toLong()
+            if (d <= tackleRadius && ts - lastTackleTs > tackleCooldown && agg >= 0.25f && defPenalty < 0.7f) {
                 lastTackleTs = ts
                 return AgentAction(TacticalMode.RECOVER_BALL, toBall * gain, SemanticButton.TACKLE, 80, duration, conf, "tackle at %.3f".format(d))
             }
@@ -197,6 +233,14 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
                 return AgentAction(TacticalMode.RECOVER_BALL, toBall * gain, SemanticButton.PRESSURE, (duration * 0.9f).toInt(), duration, conf, "press ball carrier")
             }
             return AgentAction(TacticalMode.RECOVER_BALL, toBall * gain, SemanticButton.NONE, 0, duration, conf, "close down")
+        }
+
+        // Switch player (C button) when multiple teammates are tracked, nearest is far from the ball, and cooldown elapsed.
+        if (obs.teammates.size >= 2 && d > 0.40f && ts - lastSwitchTs > p.switchCooldownMs) {
+            lastSwitchTs = ts
+            val toBall = (intercept(me, ball, obs.ball.velocity) - me).normalized()
+            return AgentAction(TacticalMode.REPOSITION, toBall * gain, SemanticButton.SWITCH_PLAYER, 70, duration, conf,
+                "switch player closer to ball (d=%.2f)".format(d))
         }
 
         // Goal-side position between ball and our goal.

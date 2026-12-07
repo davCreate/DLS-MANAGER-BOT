@@ -91,8 +91,10 @@ private fun rememberWindowOrigin(): () -> Offset {
 
 private enum class Handle(val label: String, val color: Color) {
     JOY("Joystick centre", Palette.Green), JOY_R("Joystick radius", Palette.Green),
-    A("A (pass / tackle)", Palette.Cyan), B("B (shoot)", Palette.Amber), B_R("B radius", Palette.Amber),
+    A("A (shoot / tackle)", Palette.Cyan), B("B (pass / press)", Palette.Amber), B_R("B radius", Palette.Amber),
     MM_TL("Minimap top-left", Color.White), MM_BR("Minimap bottom-right", Color.White),
+    C("C (cross / switch)", Color(0xFFBB86FC)),
+    CONTINUE("Continue (menus/HT/FT)", Color(0xFF4DD0E1)),
 }
 
 /**
@@ -125,6 +127,7 @@ fun CalibrationOverlay(onClose: () -> Unit) {
         pos.addAll(listOf(
             jc, jc + Offset(p.joystickRadius * sh, 0f), px(p.buttonA), bb, bb + Offset(p.buttonBRadius * sh, 0f),
             Offset(p.minimap.left * sw, p.minimap.top * sh), Offset(p.minimap.right * sw, p.minimap.bottom * sh),
+            px(p.effectiveButtonC()), px(p.effectiveContinuePoint()),
         ))
         status = if (existing != null) "Loaded saved profile $name${if (existing.userConfirmed) "" else " (not confirmed)"}"
         else "No saved profile for $name: showing estimated default positions. Adjust them."
@@ -137,16 +140,21 @@ fun CalibrationOverlay(onClose: () -> Unit) {
         val joyR = (pos[1] - pos[0]).getDistance() / sh
         val bR = (pos[4] - pos[3]).getDistance() / sh
         val tl = pos[5]; val br = pos[6]
+        val extras = b.extras.toMutableMap().apply {
+            put(CalibrationProfile.EXTRA_CONTINUE, n(pos[8]))
+        }
         return b.copy(
             name = name, aspect = sw.toFloat() / sh,
             joystickCenter = n(pos[0]), joystickRadius = joyR, buttonA = n(pos[2]), buttonB = n(pos[3]), buttonBRadius = bR,
             minimap = NormRect(minOf(tl.x, br.x) / sw, minOf(tl.y, br.y) / sh, maxOf(tl.x, br.x) / sw, maxOf(tl.y, br.y) / sh),
+            buttonC = n(pos[7]),
+            extras = extras,
             userConfirmed = true,
         )
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f))) {
-        if (loaded && pos.size == 7) {
+        if (loaded && pos.size == Handle.entries.size) {
             val o = origin()
             Canvas(Modifier.fillMaxSize()) {
                 val jc = pos[0] - o

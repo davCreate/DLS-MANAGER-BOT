@@ -6,7 +6,7 @@ package com.dlsautopilot.core.vision
  */
 object HudText {
 
-    enum class Cue { HALF_TIME, FULL_TIME, KICK_OFF, PAUSED, LOADING, MENU, ONLINE, AD, REPLAY }
+    enum class Cue { HALF_TIME, FULL_TIME, KICK_OFF, PAUSED, LOADING, MENU, ONLINE, AD, REPLAY, CONTINUE }
 
     data class ParsedScore(val left: Int, val right: Int)
 
@@ -19,7 +19,7 @@ object HudText {
             "HALBZEIT", "PRIMO TEMPO FINITO", "DEVRE ARASI", "PARUH WAKTU", "BABAK PERTAMA SELESAI",
         ),
         Cue.FULL_TIME to listOf(
-            "FULL TIME", "FULL-TIME", "FULLTIME", "MATCH RESULT", "FINAL SCORE",
+            "FULL TIME", "FULL-TIME", "FULLTIME", "MATCH RESULT", "FINAL SCORE", "MAN OF THE MATCH", "MATCH STATS",
             "FIN DEL PARTIDO", "TIEMPO COMPLETO", "RESULTADO FINAL", "FIM DE JOGO", "TEMPO COMPLETO",
             "RESULTADO DA PARTIDA", "FIN DU MATCH", "TEMPS REGLEMENTAIRE", "RESULTAT FINAL", "RESULTAT DU MATCH",
             "SPIELENDE", "ABPFIFF", "ENDERGEBNIS", "FINE PARTITA", "RISULTATO FINALE", "FISCHIO FINALE",
@@ -78,6 +78,11 @@ object HudText {
         Cue.REPLAY to listOf(
             "REPLAY",
             "REPETICION", "REPETICAO", "REDIFFUSION", "WIEDERHOLUNG", "TEKRAR OYNAT", "PUTAR ULANG",
+        ),
+        Cue.CONTINUE to listOf(
+            "CONTINUE", "NEXT", "PROCEED", "TAP TO CONTINUE",
+            "CONTINUAR", "SIGUIENTE", "TOCA PARA CONTINUAR",
+            "SUIVANT", "WEITER", "AVANTI", "DEVAM", "LANJUT",
         ),
     )
 

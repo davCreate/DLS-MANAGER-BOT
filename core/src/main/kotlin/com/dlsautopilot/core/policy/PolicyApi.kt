@@ -7,9 +7,9 @@ import kotlinx.serialization.Serializable
 enum class TacticalMode { ATTACK, DEFEND, RECOVER_BALL, SUPPORT_ATTACK, APPROACH_GOAL, SHOOT, PASS, REPOSITION, UNCERTAIN }
 
 /** Football meaning of a button press; mapped to a physical button by [ButtonMapping]. */
-enum class SemanticButton { NONE, PASS, SHOOT, THROUGH_BALL, PRESSURE, TACKLE }
+enum class SemanticButton { NONE, PASS, SHOOT, THROUGH_BALL, CROSS, PRESSURE, TACKLE, SWITCH_PLAYER }
 
-enum class PhysicalButton { NONE, A, B }
+enum class PhysicalButton { NONE, A, B, C }
 
 /**
  * One decision. [move] is a joystick vector in pitch coordinates (length <= 1, +y = towards the
@@ -68,6 +68,10 @@ data class PolicyParams(
     val stuckTurnDeg: Float = 35f,
     /** Relative preference of PASS vs keep dribbling under pressure (0..1). */
     val passPreference: Float = 0.5f,
+    /** Relative preference of lofted CROSS / switch of play (C button) from wide/deep zones (0..1). */
+    val crossPreference: Float = 0.4f,
+    /** Cooldown between defensive player switches (C button) in ms. */
+    val switchCooldownMs: Int = 1400,
     /** Multiplier on the user action duration (adapted). */
     val durationScale: Float = 1f,
 ) {
@@ -88,6 +92,8 @@ data class PolicyParams(
         stuckMinProgress = stuckMinProgress.coerceIn(0.02f, 0.15f),
         stuckTurnDeg = stuckTurnDeg.coerceIn(15f, 70f),
         passPreference = passPreference.coerceIn(0f, 1f),
+        crossPreference = crossPreference.coerceIn(0f, 1f),
+        switchCooldownMs = switchCooldownMs.coerceIn(600, 4000),
         durationScale = durationScale.coerceIn(0.5f, 2f),
     )
 }
@@ -109,15 +115,19 @@ data class ButtonMapping(
     val pass: PhysicalButton = PhysicalButton.A,
     val shoot: PhysicalButton = PhysicalButton.B,
     val throughBall: PhysicalButton = PhysicalButton.A,
+    val cross: PhysicalButton = PhysicalButton.C,
     val pressure: PhysicalButton = PhysicalButton.B,
     val tackle: PhysicalButton = PhysicalButton.A,
+    val switchPlayer: PhysicalButton = PhysicalButton.C,
 ) {
     fun map(b: SemanticButton): PhysicalButton = when (b) {
         SemanticButton.NONE -> PhysicalButton.NONE
         SemanticButton.PASS -> pass
         SemanticButton.SHOOT -> shoot
         SemanticButton.THROUGH_BALL -> throughBall
+        SemanticButton.CROSS -> cross
         SemanticButton.PRESSURE -> pressure
         SemanticButton.TACKLE -> tackle
+        SemanticButton.SWITCH_PLAYER -> switchPlayer
     }
 }
