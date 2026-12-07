@@ -309,6 +309,7 @@ private fun SettingsScreen() {
             Toggle("Our score is the RIGHT number on the scoreboard", s.ourScoreOnRight) { v -> repo.update { it.copy(ourScoreOnRight = v) } }
         }
         UpdatesSettingsCard()
+        SecurityInfoCard()
         Card("Game packages") {
             var text by remember { mutableStateOf(s.gamePackages) }
             TextField(value = text, onValueChange = { text = it }, modifier = Modifier.fillMaxWidth(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.sp))

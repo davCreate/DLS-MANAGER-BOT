@@ -1,6 +1,7 @@
 package com.dlsautopilot.update
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,5 +18,11 @@ class AppVersionTest {
         assertTrue(AppVersion.parse("v0.10.0")!! > AppVersion.parse("v0.9.9")!!)
         assertTrue(AppVersion.parse("v1.0.0")!! > AppVersion.parse("v0.99.99")!!)
         assertEquals(0, AppVersion.parse("v0.1")!!.compareTo(AppVersion.parse("0.1.0")!!))
+    }
+
+    @Test fun requiresHttpsUpdateUrls() {
+        assertTrue(UpdateManager.isSecureUpdateUrl("https://api.github.com/repos/davCreate/DLS-MANAGER-BOT/releases/latest"))
+        assertFalse(UpdateManager.isSecureUpdateUrl("http://api.github.com/repos/davCreate/DLS-MANAGER-BOT/releases/latest"))
+        assertFalse(UpdateManager.isSecureUpdateUrl("file:///sdcard/update.apk"))
     }
 }

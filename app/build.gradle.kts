@@ -25,7 +25,7 @@ android {
         minSdk = 29
         targetSdk = 35
         // Release builds pass -PappVersionName=0.2.0 -PappVersionCode=2 (the CI workflow derives them from the tag).
-        val vName = (findProperty("appVersionName") as String?) ?: "0.2.0"
+        val vName = (findProperty("appVersionName") as String?) ?: "0.3.0"
         val (vMajor, vMinor, vPatch) = (vName.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 } + listOf(0, 0, 0)).take(3)
         // Same rule as the release workflow: major*10000 + minor*100 + patch.
         versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: (vMajor * 10000 + vMinor * 100 + vPatch)
@@ -55,7 +55,8 @@ android {
         }
         release {
             signingConfigs.findByName("release")?.let { signingConfig = it }
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

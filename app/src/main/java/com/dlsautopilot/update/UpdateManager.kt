@@ -213,6 +213,7 @@ class UpdateManager(private val context: Context) {
     private fun connect(url: String, accept: String): HttpURLConnection {
         var u = url
         repeat(5) {
+            require(isSecureUpdateUrl(u)) { "only HTTPS update URLs are allowed" }
             val c = open(u, accept, auth = URL(u).host == "api.github.com")
             val code = c.responseCode
             if (code in 300..399) {
@@ -248,7 +249,10 @@ class UpdateManager(private val context: Context) {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
-    companion object { private const val TAG = "UpdateManager" }
+    companion object {
+        private const val TAG = "UpdateManager"
+        fun isSecureUpdateUrl(url: String): Boolean = url.startsWith("https://", ignoreCase = true)
+    }
 }
 
 /** Receives the PackageInstaller result and shows the system confirmation when Android asks for it. */

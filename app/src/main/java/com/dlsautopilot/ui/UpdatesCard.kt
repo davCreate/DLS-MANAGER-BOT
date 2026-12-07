@@ -21,19 +21,50 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-/** Compact banner for the Home screen; only shown when a newer release was found. */
+/** Home-screen update card: shows available update banner or a compact "Check for updates" control. */
 @Composable
 fun UpdateBanner() {
     val updates = DlsAutopilotApp.instance.updates
     val st by updates.state.collectAsState()
-    val rel = st.available ?: return
     val scope = rememberCoroutineScope()
-    Card("Update available", Palette.Cyan) {
-        Text("Version ${rel.version} (installed ${updates.currentVersion})", color = Palette.Text, fontSize = 13.sp)
-        UpdateProgress(st.downloading, st.downloadedBytes, rel.apk.size, st.message)
-        PrimaryButton(if (st.downloading) "Downloading…" else "Download and install", Modifier.fillMaxWidth(), enabled = !st.downloading) {
-            scope.launch { updates.downloadAndInstall(rel) }
+    val rel = st.available
+    if (rel != null) {
+        Card("Update available", Palette.Cyan) {
+            Text("Version ${rel.version} (installed ${updates.currentVersion})", color = Palette.Text, fontSize = 13.sp)
+            UpdateProgress(st.downloading, st.downloadedBytes, rel.apk.size, st.message)
+            PrimaryButton(if (st.downloading) "Downloading…" else "Download and install", Modifier.fillMaxWidth(), enabled = !st.downloading) {
+                scope.launch { updates.downloadAndInstall(rel) }
+            }
         }
+    } else {
+        Card("Updates", Palette.Cyan) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    st.message.ifEmpty { "Installed: v${updates.currentVersion}" },
+                    color = if (st.upToDate) Palette.Green else Palette.Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                SecondaryButton(if (st.checking) "Checking…" else "Check for updates", enabled = !st.checking && !st.downloading) {
+                    scope.launch { updates.check() }
+                }
+            }
+        }
+    }
+}
+
+/** Security & privacy summary card in Settings. */
+@Composable
+fun SecurityInfoCard() {
+    Card("Security & privacy", Palette.Green) {
+        Text(
+            "• Offline-only gameplay: no telemetry, no analytics, no gameplay network calls.\n" +
+                "• Accessibility safety: canRetrieveWindowContent = false (never reads screen text/passwords).\n" +
+                "• Backup protection: allowBackup = false and data extraction rules exclude local DB & tokens.\n" +
+                "• Verified updates: HTTPS-only GitHub Releases with SHA-256 checksum & signing-key checks.",
+            color = Palette.Text,
+            fontSize = 11.sp,
+        )
     }
 }
 
