@@ -1,0 +1,17 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.kotlin/
+__pycache__/
+*.pyc
+training/runs/
+training/data/
+*.onnx
+!training/tests/fixtures/*.onnx
+keystore.properties
+*.jks
+*.keystore

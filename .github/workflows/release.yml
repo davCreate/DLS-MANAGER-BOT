@@ -1,0 +1,83 @@
+# Builds signed APKs for a version tag (for example v0.2.0) and attaches them to a GitHub Release.
+# The in-app updater reads that release, so pushing a tag is all it takes to ship an update.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   DLS_KEYSTORE_BASE64   base64 of keystore/dls-release.jks
+#   DLS_KEYSTORE_PASSWORD
+#   DLS_KEY_ALIAS
+#   DLS_KEY_PASSWORD
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version from tag
+        id: ver
+        run: |
+          name="${GITHUB_REF_NAME#v}"
+          IFS=. read -r major minor patch <<< "$name"
+          code=$(( major * 10000 + minor * 100 + ${patch:-0} ))
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Restore signing key
+        id: key
+        env:
+          KEYSTORE_B64: ${{ secrets.DLS_KEYSTORE_BASE64 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A release already published from a local build (scripts/release.sh) is left alone.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Release $GITHUB_REF_NAME already exists; nothing to do."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::DLS_KEYSTORE_BASE64 secret not set; publish with scripts/release.sh instead."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          mkdir -p keystore
+          echo "$KEYSTORE_B64" | base64 -d > keystore/dls-release.jks
+
+      - name: Test and build
+        if: steps.key.outputs.skip != 'true'
+        env:
+          DLS_KEYSTORE_FILE: keystore/dls-release.jks
+          DLS_KEYSTORE_PASSWORD: ${{ secrets.DLS_KEYSTORE_PASSWORD }}
+          DLS_KEY_ALIAS: ${{ secrets.DLS_KEY_ALIAS }}
+          DLS_KEY_PASSWORD: ${{ secrets.DLS_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew :core:test :app:testDebugUnitTest :app:assembleRelease \
+            -PappVersionName=${{ steps.ver.outputs.name }} -PappVersionCode=${{ steps.ver.outputs.code }} --console=plain
+
+      - name: Rename and checksum
+        if: steps.key.outputs.skip != 'true'
+        run: |
+          mkdir -p out
+          for f in app/build/outputs/apk/release/*.apk; do
+            abi=$(basename "$f" | sed -E 's/^app-(.*)-release\.apk$/\1/')
+            dest="out/dls-autopilot-${{ steps.ver.outputs.name }}-$abi.apk"
+            cp "$f" "$dest"
+            (cd out && sha256sum "$(basename "$dest")" > "$(basename "$dest").sha256")
+          done
+          ls -l out
+
+      - name: Publish release
+        if: steps.key.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/* --title "DLS Autopilot ${{ steps.ver.outputs.name }}" --generate-notes
