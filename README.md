@@ -4,7 +4,7 @@
 
 **Autonomous Offline Manager & Error-Driven AI Coach for Dream League Soccer (DLS 26 / 27)**
 
-[![Release](https://img.shields.io/badge/release-v0.3.5-00E676?style=for-the-badge&logo=android&logoColor=black)](https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.3.6-00E676?style=for-the-badge&logo=android&logoColor=black)](https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest)
 [![Android](https://img.shields.io/badge/Android-10%2B%20(API%2029%2B)-00B0FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest)
 [![Offline Only](https://img.shields.io/badge/Mode-Offline%20Only-FFB300?style=for-the-badge)](#%EF%B8%8F-safety--security)
 [![Tests](https://img.shields.io/badge/Tests-66%20core%20%C2%B7%2021%20app-00E676?style=for-the-badge)](#project-layout)
@@ -16,13 +16,13 @@
 ## 📱 Download for Android (Mobile Users)
 
 > **Which file do I download?**  
-> Tap **`dls-autopilot-0.3.5-arm64-v8a.apk`** (~39 MB) — it works on **99% of modern Android phones** (Samsung, Xiaomi, Pixel, OnePlus, etc.).  
+> Tap **`dls-autopilot-0.3.6-arm64-v8a.apk`** (~39 MB) — it works on **99% of modern Android phones** (Samsung, Xiaomi, Pixel, OnePlus, etc.).  
 > *(If your phone says "App not installed" due to CPU architecture, use **`universal.apk`** instead.)*
 
 | Device | Direct Download | Size |
 |---|---|---|
-| **📱 Android Phone (Recommended)** | [**Download `dls-autopilot-0.3.5-arm64-v8a.apk`**](https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest/download/dls-autopilot-0.3.5-arm64-v8a.apk) | 38.9 MB |
-| **📱 Any Android (Fallback)** | [Download `dls-autopilot-0.3.5-universal.apk`](https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest/download/dls-autopilot-0.3.5-universal.apk) | 106.7 MB |
+| **📱 Android Phone (Recommended)** | [**Download `dls-autopilot-0.3.6-arm64-v8a.apk`**](https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest/download/dls-autopilot-0.3.6-arm64-v8a.apk) | ~39 MB |
+| **📱 Any Android (Fallback)** | [Download `dls-autopilot-0.3.6-universal.apk`](https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest/download/dls-autopilot-0.3.6-universal.apk) | ~107 MB |
 | **📦 All Releases & Checksums** | [GitHub Releases Page](https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest) | — |
 
 ### 3-Step Phone Install
@@ -33,7 +33,7 @@
 > **If Android / Samsung says "App is dangerous" or "Blocked":**  
 > `v0.3.5` removes `REQUEST_INSTALL_PACKAGES` and enables APK v3 signing, so it has no self-installer permission. However, because it is sideloaded (not on Google Play) and uses Accessibility + Screen Capture for gameplay automation:  
 > - **Google Play Protect:** Tap **More details → Install anyway**.  
-> - **Samsung Auto Blocker** (*Settings › Security and privacy › Auto Blocker*): Turn it off temporarily to install sideloaded APKs (or install via PC USB: `adb install -r dls-autopilot-0.3.5-arm64-v8a.apk`).  
+> - **Samsung Auto Blocker** (*Settings › Security and privacy › Auto Blocker*): Turn it off temporarily to install sideloaded APKs (or install via PC USB: `adb install -r dls-autopilot-0.3.6-arm64-v8a.apk`).  
 > - **Android 13+ Restricted Settings (for Accessibility):** If the Accessibility toggle is greyed out after installing, open **Settings › Apps › DLS Autopilot › ⋮ (top right) › Allow restricted settings**.
 
 > **Note:** On-device gameplay in a live DLS 26/27 match on physical hardware is still being field-tested. See [docs/REPORT.md](docs/REPORT.md).

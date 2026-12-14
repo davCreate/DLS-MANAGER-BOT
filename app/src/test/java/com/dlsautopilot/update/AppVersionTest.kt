@@ -22,7 +22,11 @@ class AppVersionTest {
 
     @Test fun requiresHttpsUpdateUrls() {
         assertTrue(UpdateManager.isSecureUpdateUrl("https://api.github.com/repos/davCreate/DLS-MANAGER-BOT/releases/latest"))
+        assertTrue(UpdateManager.isSecureUpdateUrl("https://objects.githubusercontent.com/some/asset.apk"))
+        assertFalse(UpdateManager.isSecureUpdateUrl("https://evil.example.com/update.apk"))
         assertFalse(UpdateManager.isSecureUpdateUrl("http://api.github.com/repos/davCreate/DLS-MANAGER-BOT/releases/latest"))
         assertFalse(UpdateManager.isSecureUpdateUrl("file:///sdcard/update.apk"))
+        assertTrue(UpdateManager.isValidRepoSlug("davCreate/DLS-MANAGER-BOT"))
+        assertFalse(UpdateManager.isValidRepoSlug("davCreate/DLS-MANAGER-BOT?x=1"))
     }
 }

@@ -6,7 +6,10 @@ package com.dlsautopilot.core.vision
  */
 object HudText {
 
-    enum class Cue { HALF_TIME, FULL_TIME, KICK_OFF, PAUSED, LOADING, MENU, ONLINE, AD, REPLAY, CONTINUE }
+    enum class Cue {
+        HALF_TIME, FULL_TIME, KICK_OFF, PAUSED, LOADING, MENU, ONLINE, AD, REPLAY, CONTINUE,
+        CORNER, FREE_KICK, PENALTY, THROW_IN, GOAL_KICK,
+    }
 
     data class ParsedScore(val left: Int, val right: Int)
 
@@ -56,8 +59,8 @@ object HudText {
         ),
         // Any sign of online play makes the app refuse to act (offline-only product rule).
         Cue.ONLINE to listOf(
-            "ONLINE", "LIVE EVENT", "DIVISION RIVALS", "MATCHMAKING", "OPPONENT FOUND", "PVP",
-            "EN LINEA", "EN VIVO", "EMPAREJAMIENTO", "RIVAL ENCONTRADO", "EVENTO EN VIVO",
+            "ONLINE", "LIVE EVENT", "DREAM LEAGUE LIVE", "DIVISION RIVALS", "MATCHMAKING", "OPPONENT FOUND", "PVP", "FRIEND MATCH", "ONLINE MATCH",
+            "EN LINEA", "EN VIVO", "EMPAREJAMIENTO", "RIVAL ENCONTRADO", "EVENTO EN VIVO", "LIGA EN LINEA",
             "EVENTO AO VIVO", "AO VIVO", "ADVERSARIO ENCONTRADO", "OPONENTE ENCONTRADO",
             "EN LIGNE", "EVENEMENT EN DIRECT", "EN DIRECT", "ADVERSAIRE TROUVE",
             "GEGNER GEFUNDEN", "LIVE-EVENT", "SPIELERSUCHE", "GEGNERSUCHE",
@@ -84,6 +87,11 @@ object HudText {
             "CONTINUAR", "SIGUIENTE", "TOCA PARA CONTINUAR",
             "SUIVANT", "WEITER", "AVANTI", "DEVAM", "LANJUT",
         ),
+        Cue.CORNER to listOf("CORNER", "CORNER KICK", "SAQUE DE ESQUINA", "ESCANTEIO", "CORNER"),
+        Cue.FREE_KICK to listOf("FREE KICK", "TIRO LIBRE", "FALTA", "COUP FRANC", "FREISTOSS", "CALCIO DI PUNIZIONE"),
+        Cue.PENALTY to listOf("PENALTY", "PENALTY KICK", "PENALTI", "PENAL", "ELFMETER", "RIGORE"),
+        Cue.THROW_IN to listOf("THROW IN", "THROW-IN", "SAQUE DE BANDA", "LATERAL", "TOUCHE", "EINWURF", "RIMESSA"),
+        Cue.GOAL_KICK to listOf("GOAL KICK", "SAQUE DE META", "SAQUE DE PUERTA", "TIRO DE META", "ABSTOSS"),
     )
 
     private val diacritics = Regex("""\p{M}+""")

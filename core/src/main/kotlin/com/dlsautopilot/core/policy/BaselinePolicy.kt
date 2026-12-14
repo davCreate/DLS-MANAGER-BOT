@@ -36,6 +36,7 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
     private var progressRefY = Float.NaN
     private var stuckTurns = 0
     private var stuckUntilTs = 0L
+    private var lastMove = Vec2.ZERO
 
     override fun reset() {
         lastShotTs = -1_000_000L
@@ -46,6 +47,7 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
         progressRefY = Float.NaN
         stuckTurns = 0
         stuckUntilTs = 0L
+        lastMove = Vec2.ZERO
     }
 
     override fun decide(obs: GameObservation, tuning: UserTuning): AgentAction {
@@ -101,13 +103,26 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
 
         val toGoal = (Vec2.OPPONENT_GOAL - ball)
         val shootMinY = (p.shootMinY - 0.08f * (agg - 0.5f) * 2f + 0.08f * shootPenalty).coerceIn(0.40f, 0.85f)
-        // SHOOT: inside the shooting zone, conservative cooldown.
-        if (ball.y >= shootMinY && abs(ball.x) <= p.shootMaxAbsX && ts - lastShotTs > 2500) {
+        val shotBlocked = DlsGameKnowledge.isShotLaneBlocked(obs, ball)
+        // SHOOT: inside the shooting zone with a clear lane, conservative cooldown.
+        if (ball.y >= shootMinY && abs(ball.x) <= p.shootMaxAbsX && !shotBlocked && ts - lastShotTs > 2500) {
             lastShotTs = ts
             val distance = toGoal.length()
-            val hold = (p.shotHoldMs * (0.75f + distance)).toInt().coerceIn(150, 600)
-            return AgentAction(TacticalMode.SHOOT, toGoal.normalized() * gain, SemanticButton.SHOOT, hold, duration, conf,
-                "in shooting zone (y=%.2f, x=%.2f)".format(ball.y, ball.x))
+            val hold = DlsGameKnowledge.recommendedShotHoldMs(distance, p.shotHoldMs)
+            val aim = (toGoal.normalized() * gain).also { lastMove = it }
+            return AgentAction(TacticalMode.SHOOT, aim, SemanticButton.SHOOT, hold, duration, conf,
+                "clear shooting lane (y=%.2f, x=%.2f)".format(ball.y, ball.x))
+        }
+
+        // SWITCH OF PLAY (C button): when current flank is congested and opposite wing is wide open.
+        if (ts - lastPassTs > 1500 && p.crossPreference >= 0.25f) {
+            val switchTarget = DlsGameKnowledge.findSwitchOfPlayTarget(obs, ball)
+            if (switchTarget != null) {
+                lastPassTs = ts
+                val aim = ((switchTarget - ball).normalized() * gain).also { lastMove = it }
+                return AgentAction(TacticalMode.PASS, aim, SemanticButton.CROSS, 170, duration, conf,
+                    "switch play to open opposite flank")
+            }
         }
 
         // CROSS / LOFTED PASS (C button): from wide attacking positions into the box or across pitch.
@@ -115,32 +130,40 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
             val crossTarget = bestCrossTarget(obs, ball)
             if (crossTarget != null) {
                 lastPassTs = ts
-                return AgentAction(TacticalMode.PASS, (crossTarget - ball).normalized() * gain, SemanticButton.CROSS, 160, duration, conf,
+                val aim = ((crossTarget - ball).normalized() * gain).also { lastMove = it }
+                return AgentAction(TacticalMode.PASS, aim, SemanticButton.CROSS, 160, duration, conf,
                     "wide zone cross towards teammate (x=%.2f, y=%.2f)".format(ball.x, ball.y))
             }
         }
 
-        // PASS: under pressure with an open teammate ahead (or sooner if dribbling has high error penalty here).
+        // PASS: under pressure (or shot lane blocked in final third) with an open teammate ahead.
         val presser = obs.nearestOpponentTo(ball)
         val effectivePressureRadius = p.passPressureRadius * (if (dribblePenalty > 0.35f && passPenalty < dribblePenalty) 1f + 0.6f * dribblePenalty else 1f)
-        val pressured = presser != null && presser.position.dist(ball) < effectivePressureRadius &&
-            (presser.position - ball).dot(toGoal.normalized()) > -0.02f
+        val pressured = (presser != null && presser.position.dist(ball) < effectivePressureRadius &&
+            (presser.position - ball).dot(toGoal.normalized()) > -0.02f) || (shotBlocked && ball.y >= shootMinY)
         if (pressured && ts - lastPassTs > 1500 && p.passPreference >= 0.2f && passPenalty < 0.75f) {
             val target = bestPassTarget(obs, ball)
             if (target != null) {
                 lastPassTs = ts
-                return AgentAction(TacticalMode.PASS, (target - ball).normalized() * gain, SemanticButton.PASS, 90, duration, conf,
-                    "pressured by opponent at %.2f, open teammate".format(presser!!.position.dist(ball)))
+                val lead = DlsGameKnowledge.leadPassPoint(ball, target)
+                val aim = ((lead - ball).normalized() * gain).also { lastMove = it }
+                return AgentAction(TacticalMode.PASS, aim, SemanticButton.PASS, 90, duration, conf,
+                    if (shotBlocked) "shot lane blocked: lay off pass" else "pressured by opponent, lead pass")
             }
         }
 
-        // Dribble: towards goal with opponent avoidance; anti-stuck turn if no progress.
+        // Dribble: towards goal with opponent avoidance; open half-space angle if shot blocked; anti-stuck turn.
         var dir = toGoal.normalized() + avoidance(obs, ball, toGoal.normalized())
+        if (shotBlocked && ball.y >= 0.35f && abs(ball.x) < 0.35f) {
+            val openSide = if (ball.x >= 0f) 1f else -1f
+            dir += Vec2(openSide * 0.45f, 0f)
+        }
         if (abs(ball.x) > 0.85f) dir += Vec2(-ball.x, 0f) * 0.6f // keep away from the touchline
         dir = applyAntiStuck(ts, ball, dir.normalized())
         val mode = if (ball.y > 0.35f) TacticalMode.APPROACH_GOAL else TacticalMode.ATTACK
         val why = if (ts < stuckUntilTs) "no progress: changing angle" else if (mode == TacticalMode.APPROACH_GOAL) "approach goal" else "advance with ball"
-        return AgentAction(mode, dir.normalized() * gain, SemanticButton.NONE, 0, duration, conf, why)
+        val smoothed = smoothSteer(dir.normalized() * gain)
+        return AgentAction(mode, smoothed, SemanticButton.NONE, 0, duration, conf, why)
     }
 
     private fun bestPassTarget(obs: GameObservation, ball: Vec2): Vec2? {
@@ -221,10 +244,12 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
         if (d <= pressRadius) {
             val sit = SituationKey.fromObservation(obs)
             val defPenalty = contextualModel.penaltyFor(sit, TacticalMode.RECOVER_BALL)
+            val inOwnBox = DlsGameKnowledge.isInsideOwnPenaltyBox(ball)
             val toBall = (intercept(me, ball, obs.ball.velocity) - me).normalized()
             val tackleRadius = p.tackleRadius * (0.8f + 0.4f * agg)
             val tackleCooldown = (p.tackleCooldownMs * (1f + 0.5f * defPenalty)).toLong()
-            if (d <= tackleRadius && ts - lastTackleTs > tackleCooldown && agg >= 0.25f && defPenalty < 0.7f) {
+            // Penalty-box discipline: avoid reckless slide tackles inside our own box.
+            if (d <= tackleRadius && ts - lastTackleTs > tackleCooldown && agg >= 0.25f && defPenalty < 0.7f && (!inOwnBox || agg > 0.85f)) {
                 lastTackleTs = ts
                 return AgentAction(TacticalMode.RECOVER_BALL, toBall * gain, SemanticButton.TACKLE, 80, duration, conf, "tackle at %.3f".format(d))
             }
@@ -250,6 +275,12 @@ class BaselinePolicy(params: PolicyParams = PolicyParams()) : Policy {
         val mag = if (toTarget.length() < 0.03f) 0.3f else 1f
         return AgentAction(mode, toTarget.normalized() * (mag * gain), SemanticButton.NONE, 0, duration, conf,
             if (mode == TacticalMode.REPOSITION) "recover shape goal-side" else "goal-side of ball")
+    }
+
+    private fun smoothSteer(raw: Vec2): Vec2 {
+        val blended = if (lastMove.length() < 1e-3f) raw else (lastMove * 0.25f + raw * 0.75f).normalized() * raw.length()
+        lastMove = blended
+        return blended
     }
 
     private fun intercept(me: Vec2, ball: Vec2, v: Vec2): Vec2 {

@@ -14,6 +14,7 @@ import com.dlsautopilot.core.model.Possession
 import com.dlsautopilot.core.model.Vec2
 import com.dlsautopilot.core.policy.BaselinePolicy
 import com.dlsautopilot.core.policy.ButtonMapping
+import com.dlsautopilot.core.policy.DlsGameKnowledge
 import com.dlsautopilot.core.policy.ManagerDirector
 import com.dlsautopilot.core.policy.ManagerMentality
 import com.dlsautopilot.core.policy.ManagerScreenAction
@@ -135,5 +136,46 @@ class ManagerAndErrorLearningTest {
         val policy = BaselinePolicy(PolicyParams(shootMinY = 0.62f)).apply { contextualModel = res.model }
         val decision = policy.decide(obs(ball = Vec2(0f, 0.63f)), UserTuning())
         assertTrue(decision.mode != TacticalMode.SHOOT)
+    }
+
+    @Test
+    fun dls27Knowledge_penaltyBoxDisciplineAndSwitchOfPlay() {
+        val policy = BaselinePolicy()
+        // Inside own penalty box: should contain with PRESSURE, not slide-tackle.
+        val boxDefense = policy.decide(
+            obs(ball = Vec2(0.05f, -0.70f), poss = Possession.THEIRS, mates = listOf(Vec2(0.06f, -0.71f))),
+            UserTuning(aggressiveness = 0.5f),
+        )
+        assertEquals(SemanticButton.PRESSURE, boxDefense.button)
+
+        // Congested right flank + open left winger -> switch of play (C button).
+        val switchPlay = policy.decide(
+            obs(
+                ball = Vec2(0.55f, 0.10f),
+                poss = Possession.OURS,
+                mates = listOf(Vec2(-0.65f, 0.25f)),
+                opps = listOf(Vec2(0.60f, 0.20f), Vec2(0.48f, 0.18f)),
+            ),
+            UserTuning(),
+        )
+        assertEquals(SemanticButton.CROSS, switchPlay.button)
+
+        // Shot lane blocked -> lays off pass instead of shooting into defender.
+        val blockedShot = policy.decide(
+            obs(
+                ts = 3000L,
+                ball = Vec2(0f, 0.65f),
+                poss = Possession.OURS,
+                mates = listOf(Vec2(-0.25f, 0.72f)),
+                opps = listOf(Vec2(0f, 0.75f)),
+            ),
+            UserTuning(),
+        )
+        assertEquals(SemanticButton.PASS, blockedShot.button)
+
+        // DLS 27 set piece & online cues.
+        assertTrue(HudText.Cue.CORNER in HudText.cues("CORNER KICK"))
+        assertTrue(HudText.Cue.ONLINE in HudText.cues("DREAM LEAGUE LIVE"))
+        assertTrue(DlsGameKnowledge.recommendedShotHoldMs(0.20f, 320) < DlsGameKnowledge.recommendedShotHoldMs(0.60f, 320))
     }
 }

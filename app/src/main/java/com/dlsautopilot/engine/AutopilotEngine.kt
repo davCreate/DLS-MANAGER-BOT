@@ -8,8 +8,10 @@ import com.dlsautopilot.core.calibration.CalibrationProfile
 import com.dlsautopilot.core.calibration.DirectionEstimator
 import com.dlsautopilot.core.image.RgbImage
 import com.dlsautopilot.core.learning.AdaptiveLearner
+import com.dlsautopilot.core.learning.ErrorAnalyzer
 import com.dlsautopilot.core.learning.ErrorImprovementLearner
 import com.dlsautopilot.core.learning.EvaluatedDecision
+import com.dlsautopilot.core.learning.MistakeType
 import com.dlsautopilot.core.learning.OutcomeEvaluator
 import com.dlsautopilot.core.learning.OutcomeLabel
 import com.dlsautopilot.core.learning.PerformanceMetrics
@@ -392,9 +394,25 @@ class AutopilotEngine(private val app: DlsAutopilotApp) {
             fpsWindowStart = now; fpsProcessed = 0; fpsCapturedRef = cap
         }
 
-        // Outcomes of earlier decisions.
+        // Outcomes of earlier decisions: learn from mistakes & successes in real time.
         if (sessionId != null) {
-            pendingWrites.addAll(evaluator.onObservation(obs))
+            val evaluated = evaluator.onObservation(obs)
+            for (d in evaluated) {
+                val diag = ErrorAnalyzer.classify(d)
+                val sit = diag.situation
+                if (diag.mistake != MistakeType.NONE) {
+                    mistakesLogged++
+                    if (sit != null && d.mode != TacticalMode.UNCERTAIN) {
+                        policy.contextualModel = policy.contextualModel.record(sit, d.mode, d.reward ?: -diag.severity, isError = true)
+                    }
+                    if (diag.mistake == MistakeType.CONCEDED_GOAL || mistakesLogged % 5 == 0) {
+                        event("mistake", "${diag.mistake.name}: ${diag.summary}")
+                    }
+                } else if (d.outcome == OutcomeLabel.SUCCESS && sit != null && d.mode != TacticalMode.UNCERTAIN) {
+                    policy.contextualModel = policy.contextualModel.record(sit, d.mode, d.reward ?: 0.5f, isError = false)
+                }
+            }
+            pendingWrites.addAll(evaluated)
             if (now - lastFlushAt > 2000 && pendingWrites.isNotEmpty()) flushDecisions()
         }
 

@@ -75,8 +75,11 @@ class UpdateManager(private val context: Context) {
     val currentVersion: AppVersion = AppVersion.parse(BuildConfig.VERSION_NAME) ?: AppVersion(0, 0, 0)
 
     var repo: String
-        get() = prefs.getString("repo", null)?.takeIf { it.isNotBlank() } ?: BuildConfig.UPDATE_REPO
-        set(v) = prefs.edit().putString("repo", v.trim()).apply()
+        get() = prefs.getString("repo", null)?.takeIf { isValidRepoSlug(it) } ?: BuildConfig.UPDATE_REPO
+        set(v) {
+            val trimmed = v.trim()
+            if (isValidRepoSlug(trimmed)) prefs.edit().putString("repo", trimmed).apply()
+        }
 
     var token: String
         get() = prefs.getString("token", "") ?: ""
@@ -184,6 +187,20 @@ class UpdateManager(private val context: Context) {
 
     companion object {
         private const val TAG = "UpdateManager"
-        fun isSecureUpdateUrl(url: String): Boolean = url.startsWith("https://", ignoreCase = true)
+        private val ALLOWED_HOSTS = setOf(
+            "api.github.com",
+            "github.com",
+            "objects.githubusercontent.com",
+            "release-assets.githubusercontent.com",
+        )
+        private val REPO_SLUG_REGEX = Regex("""^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$""")
+
+        fun isValidRepoSlug(slug: String): Boolean = REPO_SLUG_REGEX.matches(slug)
+
+        fun isSecureUpdateUrl(url: String): Boolean {
+            if (!url.startsWith("https://", ignoreCase = true)) return false
+            val host = runCatching { URL(url).host.lowercase() }.getOrNull() ?: return false
+            return host in ALLOWED_HOSTS
+        }
     }
 }
