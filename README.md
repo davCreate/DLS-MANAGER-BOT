@@ -4,6 +4,7 @@
 
 **Autonomous Offline Manager & Error-Driven AI Coach for Dream League Soccer (DLS 26 / 27)**
 
+[![Website](https://img.shields.io/badge/Website-Live%20Site-00E676?style=for-the-badge&logo=googlechrome&logoColor=black)](https://davcreate.github.io/DLS-MANAGER-BOT/)
 [![Release](https://img.shields.io/badge/release-v0.3.6-00E676?style=for-the-badge&logo=android&logoColor=black)](https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest)
 [![Android](https://img.shields.io/badge/Android-10%2B%20(API%2029%2B)-00B0FF?style=for-the-badge&logo=android&logoColor=white)](https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest)
 [![Offline Only](https://img.shields.io/badge/Mode-Offline%20Only-FFB300?style=for-the-badge)](#%EF%B8%8F-safety--security)

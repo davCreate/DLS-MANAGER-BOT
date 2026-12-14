@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DLS Autopilot — Autonomous Offline Manager &amp; AI Coach for DLS 26 / 27</title>
+  <meta name="description" content="DLS Autopilot is an open-source Android app for Dream League Soccer (DLS 26 / 27) offline matches with Manager Mode, real-time error-and-improvement learning, and privacy-first automation." />
+  <meta name="keywords" content="DLS Autopilot, Dream League Soccer 2027, DLS 27 bot, DLS manager mode, Android football AI, DLS 26 offline bot" />
+  <meta name="theme-color" content="#0B0F14" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="DLS Autopilot — Offline Manager &amp; AI Coach for DLS 27" />
+  <meta property="og:description" content="Play and manage offline Dream League Soccer matches on Android with A/B/C controls, dynamic tactics, and real-time mistake learning." />
+  <meta property="og:url" content="https://davcreate.github.io/DLS-MANAGER-BOT/" />
+  <link rel="canonical" href="https://davcreate.github.io/DLS-MANAGER-BOT/" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#home" class="brand">
+        <span class="brand-dot"></span>
+        <span>DLS Autopilot</span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
+      <nav class="nav-links" id="navLinks">
+        <a href="#home">Home</a>
+        <a href="#features">Features</a>
+        <a href="#learning">AI &amp; Learning</a>
+        <a href="#downloads">Downloads</a>
+        <a href="#setup">Setup</a>
+        <a href="#security">Security</a>
+        <a href="https://github.com/davCreate/DLS-MANAGER-BOT" target="_blank" rel="noopener" class="nav-gh">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- HOME / HERO -->
+    <section id="home" class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="pill-row">
+            <span class="pill pill-green" id="latestVersionBadge">Latest Release: v0.3.5</span>
+            <span class="pill pill-cyan">Android 10+ (API 29+)</span>
+            <span class="pill pill-amber">Offline Matches Only</span>
+          </div>
+          <h1>Autonomous Offline Manager &amp; AI Coach for <span class="accent">DLS 27</span></h1>
+          <p class="lead">
+            DLS Autopilot watches your offline Dream League Soccer match through Android screen capture,
+            reads the minimap and scoreboard locally on your phone, and plays or manages the match via
+            accessibility gestures — <strong>no root, no game memory hooks, no cloud tracking</strong>.
+          </p>
+          <div class="cta-row">
+            <a href="#downloads" class="btn btn-primary">📱 Download APK</a>
+            <a href="#setup" class="btn btn-secondary">Setup Guide</a>
+            <a href="https://github.com/davCreate/DLS-MANAGER-BOT" target="_blank" rel="noopener" class="btn btn-ghost">View Source on GitHub</a>
+          </div>
+          <div class="stats-bar">
+            <div><strong>67</strong><span>Core JVM Tests</span></div>
+            <div><strong>21</strong><span>App Unit Tests</span></div>
+            <div><strong>0</strong><span>Telemetry / Ads</span></div>
+            <div><strong>100%</strong><span>On-Device Vision</span></div>
+          </div>
+        </div>
+        <div class="hero-card">
+          <div class="phone-mock">
+            <div class="mock-header">
+              <span class="status-dot"></span>
+              <span>AI RUNNING · AUTO (ATTACKING)</span>
+            </div>
+            <div class="mock-body">
+              <div class="mock-row"><span>Game State</span><span class="c-green">PLAYING (92%)</span></div>
+              <div class="mock-row"><span>Possession</span><span class="c-cyan">OURS (88%)</span></div>
+              <div class="mock-row"><span>Score / Clock</span><span>2 - 1 · 74:12</span></div>
+              <div class="mock-row"><span>Tactical Mode</span><span class="c-amber">APPROACH_GOAL</span></div>
+              <div class="mock-row"><span>Action</span><span>PASS (B) → Lead Run</span></div>
+              <div class="mock-row"><span>Mistakes Fixed</span><span class="c-green">3 contextual rules</span></div>
+            </div>
+            <div class="mock-actions">
+              <span class="mock-btn amber">✕ MISTAKE</span>
+              <span class="mock-btn green">✓ GOOD</span>
+              <span class="mock-btn cyan">TAC: AUTO</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Everything Built Into DLS Autopilot</h2>
+          <p>Designed to think like a sideline manager and play like a real person in DLS 26 &amp; DLS 27 offline matches.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <div class="card-icon">🎮</div>
+            <h3>Full A / B / C Controls</h3>
+            <p>Drives the virtual joystick plus all three DLS buttons: <strong>A</strong> (shoot / slide tackle), <strong>B</strong> (ground pass / contain), and <strong>C</strong> (lofted cross / switch of play / player switch).</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">📋</div>
+            <h3>Dynamic Manager Mode</h3>
+            <p><strong>AUTO</strong> mentality reads the live scoreline and match clock to shift between <em>Defensive</em>, <em>Balanced</em>, <em>Attacking</em>, and <em>All-Out Attack</em>, plus optional HT/FT auto-advance.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">⚽</div>
+            <h3>DLS 2027 Game Intelligence</h3>
+            <p>Detects set pieces (corners, free kicks, penalties, throw-ins), avoids reckless slide tackles inside your own penalty box, checks shot lanes, and plays lead passes into space.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">👁️</div>
+            <h3>On-Device Computer Vision</h3>
+            <p>Uses MediaProjection + OpenCV minimap tracking + Kalman ball filtering + bundled ML Kit OCR (8 languages) entirely on your phone at configurable FPS.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">🧭</div>
+            <h3>Auto Direction Calibration</h3>
+            <p>Learns the exact rotation between your joystick and the pitch minimap from live dribbling samples, alongside a drag-and-drop full-screen calibration editor.</p>
+          </article>
+          <article class="card">
+            <div class="card-icon">🛑</div>
+            <h3>Instant Emergency Stop</h3>
+            <p>Floating overlay gives one-tap <strong>START</strong>, <strong>PAUSE</strong>, and <strong>EMERGENCY STOP</strong> that immediately lifts all virtual fingers and halts gesture dispatch.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI & LEARNING -->
+    <section id="learning" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Error-and-Improvement Learning</h2>
+          <p>The bot learns directly from its mistakes in real time and across matches — no PC required.</p>
+        </div>
+        <div class="grid-2">
+          <div class="card card-accent-cyan">
+            <h3>1 · Real-Time Mistake Diagnosis</h3>
+            <p>Every decision is evaluated after a short look-ahead window and classified into specific football mistakes:</p>
+            <ul class="clean-list">
+              <li><code>BAD_SHOT</code> — shots that lose possession without scoring</li>
+              <li><code>TURNOVER_PASS</code> — intercepted ground or lofted passes</li>
+              <li><code>DISPOSSESSED_DRIBBLE</code> — dribbling into a defender</li>
+              <li><code>STUCK_IN_PLACE</code> — no forward progress while holding ball</li>
+              <li><code>MISSED_PRESS_OR_TACKLE</code> &amp; <code>CONCEDED_GOAL</code></li>
+            </ul>
+          </div>
+          <div class="card card-accent-green">
+            <h3>2 · Live Coaching &amp; Contextual Memory</h3>
+            <p>Teach the bot while watching a match and inspect every version in the <strong>Learning</strong> tab:</p>
+            <ul class="clean-list">
+              <li><strong>One-tap overlay feedback:</strong> tap <strong>✕ MISTAKE</strong> or <strong>✓ GOOD</strong> to immediately penalize or reinforce the current decision.</li>
+              <li><strong>Contextual Bandit:</strong> tracks error rates per <em>(Pitch Zone × Possession × Pressure)</em> so the bot avoids repeating mistakes in the same situation.</li>
+              <li><strong>Versioned Policy History:</strong> half-time &amp; full-time parameter refinements are saved in Room with full evidence and one-tap <strong>Restore baseline</strong>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOADS -->
+    <section id="downloads" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>📱 Download for Android</h2>
+          <p id="releaseMeta">Fetching latest release details from GitHub…</p>
+        </div>
+        <div class="grid-3">
+          <div class="card download-card featured">
+            <span class="badge">Recommended for Phones</span>
+            <h3>ARM64 APK (<code>arm64-v8a</code>)</h3>
+            <p>Works on 99% of modern Android phones (Samsung, Xiaomi, Pixel, OnePlus). Smallest download (~39 MB).</p>
+            <a id="dlArm64" href="https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest/download/dls-autopilot-0.3.5-arm64-v8a.apk" class="btn btn-primary btn-block">Download arm64-v8a APK</a>
+            <small id="shaArm64" class="muted">SHA-256 verified on GitHub Releases</small>
+          </div>
+          <div class="card download-card">
+            <span class="badge badge-muted">Fallback</span>
+            <h3>Universal APK</h3>
+            <p>Includes both ARM64 and x86_64 native libraries (~107 MB). Use this if the ARM64 APK fails to install.</p>
+            <a id="dlUniversal" href="https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest/download/dls-autopilot-0.3.5-universal.apk" class="btn btn-secondary btn-block">Download Universal APK</a>
+            <small class="muted">Works on all supported ABIs</small>
+          </div>
+          <div class="card download-card">
+            <span class="badge badge-muted">Emulators</span>
+            <h3>x86_64 APK &amp; Source</h3>
+            <p>For Android Studio x86_64 emulators, or browse all releases, checksums, and source code on GitHub.</p>
+            <a id="dlX86" href="https://github.com/davCreate/DLS-MANAGER-BOT/releases/latest/download/dls-autopilot-0.3.5-x86_64.apk" class="btn btn-secondary btn-block">Download x86_64 APK</a>
+            <a href="https://github.com/davCreate/DLS-MANAGER-BOT/releases" target="_blank" rel="noopener" class="btn btn-ghost btn-block">All Releases &amp; Checksums ↗</a>
+          </div>
+        </div>
+
+        <div class="callout">
+          <h3>Android / Samsung Install Tips</h3>
+          <p>Because DLS Autopilot is distributed directly from GitHub (outside Google Play) and uses Accessibility + Screen Capture for gameplay automation:</p>
+          <ul class="clean-list">
+            <li><strong>Google Play Protect:</strong> If prompted, tap <em>More details → Install anyway</em>.</li>
+            <li><strong>Samsung Auto Blocker:</strong> Temporarily turn off <em>Settings › Security and privacy › Auto Blocker</em> to sideload, or install via USB with <code>adb install -r dls-autopilot-0.3.5-arm64-v8a.apk</code>.</li>
+            <li><strong>Android 13+ Accessibility greyed out:</strong> Open <em>Settings › Apps › DLS Autopilot › ⋮ (top right) › Allow restricted settings</em>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETUP -->
+    <section id="setup" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Quick Setup Guide</h2>
+          <p>The built-in 10-step wizard walks you through every permission and calibration marker.</p>
+        </div>
+        <div class="steps-grid">
+          <div class="step"><span class="step-num">1</span><h4>Permissions</h4><p>Grant <strong>Display over other apps</strong>, notifications (Android 13+), and enable the <strong>DLS Autopilot</strong> Accessibility service.</p></div>
+          <div class="step"><span class="step-num">2</span><h4>Screen Capture</h4><p>Accept Android's official MediaProjection consent dialog (Entire screen or the DLS app on Android 14+).</p></div>
+          <div class="step"><span class="step-num">3</span><h4>Calibrate</h4><p>Open an offline DLS match, open the <strong>Calibration editor</strong>, drag JOY, A, B, C, Minimap, and Continue markers, then tap <strong>SAVE</strong>.</p></div>
+          <div class="step"><span class="step-num">4</span><h4>Test &amp; Play</h4><p>Run the safe touch-pad <strong>Input test</strong>, then tap <strong>START AI</strong> on the overlay during an offline match.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECURITY -->
+    <section id="security" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>🛡️ Security &amp; Privacy Architecture</h2>
+          <p>Built with least-privilege Android permissions and strict offline-only guardrails.</p>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <h3>Offline-Only Enforcement</h3>
+            <p>Detects online/PvP modes (Live Events, Division Rivals, Matchmaking, Dream League Live) via OCR and immediately refuses all inputs.</p>
+          </div>
+          <div class="card">
+            <h3>No Screen Content Reading</h3>
+            <p><code>canRetrieveWindowContent="false"</code> — the accessibility service never reads UI text, messages, or passwords; it only dispatches gestures.</p>
+          </div>
+          <div class="card">
+            <h3>Hardened App &amp; Updates</h3>
+            <p><code>REQUEST_INSTALL_PACKAGES</code> removed, <code>allowBackup="false"</code>, <code>usesCleartextTraffic="false"</code>, R8 minification, and HTTPS-only GitHub host allowlist.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>DLS Autopilot · Open Source on <a href="https://github.com/davCreate/DLS-MANAGER-BOT" target="_blank" rel="noopener">GitHub (davCreate/DLS-MANAGER-BOT)</a></p>
+      <p class="muted">Offline matches only. Not affiliated with First Touch Games.</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
