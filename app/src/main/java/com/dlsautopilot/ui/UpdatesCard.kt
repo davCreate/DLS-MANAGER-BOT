@@ -31,9 +31,9 @@ fun UpdateBanner() {
     if (rel != null) {
         Card("Update available", Palette.Cyan) {
             Text("Version ${rel.version} (installed ${updates.currentVersion})", color = Palette.Text, fontSize = 13.sp)
-            UpdateProgress(st.downloading, st.downloadedBytes, rel.apk.size, st.message)
-            PrimaryButton(if (st.downloading) "Downloading…" else "Download and install", Modifier.fillMaxWidth(), enabled = !st.downloading) {
-                scope.launch { updates.downloadAndInstall(rel) }
+            if (st.message.isNotEmpty()) Text(st.message, color = Palette.Muted, fontSize = 11.sp)
+            PrimaryButton("Open release ${rel.version} in browser", Modifier.fillMaxWidth()) {
+                updates.openReleaseInBrowser(rel)
             }
         }
     } else {
@@ -61,7 +61,7 @@ fun SecurityInfoCard() {
             "• Offline-only gameplay: no telemetry, no analytics, no gameplay network calls.\n" +
                 "• Accessibility safety: canRetrieveWindowContent = false (never reads screen text/passwords).\n" +
                 "• Backup protection: allowBackup = false and data extraction rules exclude local DB & tokens.\n" +
-                "• Verified updates: HTTPS-only GitHub Releases with SHA-256 checksum & signing-key checks.",
+                "• No self-installer permission: REQUEST_INSTALL_PACKAGES removed; updates open in your browser.",
             color = Palette.Text,
             fontSize = 11.sp,
         )
@@ -91,7 +91,7 @@ fun UpdatesSettingsCard() {
                 scope.launch { updates.check() }
             }
             st.available?.let { rel ->
-                PrimaryButton("Install ${rel.version}", Modifier.weight(1f), enabled = !st.downloading) { scope.launch { updates.downloadAndInstall(rel) } }
+                PrimaryButton("Open ${rel.version}", Modifier.weight(1f)) { updates.openReleaseInBrowser(rel) }
             }
         }
         UpdateProgress(st.downloading, st.downloadedBytes, st.available?.apk?.size ?: 0, st.message)

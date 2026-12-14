@@ -9,7 +9,6 @@
 
 # Keep Room entities/DAOs and Android components
 -keep class com.dlsautopilot.data.** { *; }
--keep class com.dlsautopilot.update.UpdateInstallReceiver { *; }
 
 # Keep OpenCV JNI classes
 -keep class org.opencv.** { *; }

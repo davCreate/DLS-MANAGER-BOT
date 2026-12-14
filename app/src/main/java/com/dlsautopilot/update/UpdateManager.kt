@@ -1,13 +1,9 @@
 package com.dlsautopilot.update
 
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import android.util.Log
 import com.dlsautopilot.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -20,10 +16,8 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
 
 /** A semantic version "major.minor.patch" parsed from a release tag such as "v0.2.1". */
 data class AppVersion(val major: Int, val minor: Int, val patch: Int) : Comparable<AppVersion> {
@@ -45,8 +39,9 @@ data class ReleaseInfo(
     val version: AppVersion,
     val title: String,
     val notes: String,
+    val htmlUrl: String,
     val apk: ReleaseAsset,
-    /** Optional "<apk name>.sha256" asset; when present the download must match it. */
+    /** Optional "<apk name>.sha256" asset. */
     val checksum: ReleaseAsset?,
 )
 
@@ -129,8 +124,9 @@ class UpdateManager(private val context: Context) {
             ReleaseAsset(it["name"]!!.jsonPrimitive.content, it["url"]!!.jsonPrimitive.content, it["size"]?.jsonPrimitive?.longOrNull ?: 0)
         } ?: emptyList()
         val apk = pickApk(assets.filter { it.name.endsWith(".apk") }) ?: return null
+        val htmlUrl = o["html_url"]?.jsonPrimitive?.content ?: "https://github.com/$repo/releases/latest"
         return ReleaseInfo(tag, version, o["name"]?.jsonPrimitive?.content ?: tag, o["body"]?.jsonPrimitive?.content ?: "",
-            apk, assets.firstOrNull { it.name == apk.name + ".sha256" })
+            htmlUrl, apk, assets.firstOrNull { it.name == apk.name + ".sha256" })
     }
 
     /** Prefer the APK built for this device's primary ABI, then the universal one. */
@@ -139,58 +135,15 @@ class UpdateManager(private val context: Context) {
         return apks.firstOrNull { it.name.contains("universal") } ?: apks.singleOrNull()
     }
 
-    /** Downloads, verifies and starts installing [rel]. Returns a user-facing message. */
-    suspend fun downloadAndInstall(rel: ReleaseInfo): String = withContext(Dispatchers.IO) {
-        if (!context.packageManager.canRequestPackageInstalls()) {
-            context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            return@withContext "Allow \"Install unknown apps\" for DLS Autopilot, then press Install again"
-                .also { _state.value = _state.value.copy(message = it) }
-        }
-        _state.value = _state.value.copy(downloading = true, downloadedBytes = 0, message = "Downloading ${rel.apk.name}…")
-        try {
-            val dir = File(context.cacheDir, "updates").apply { deleteRecursively(); mkdirs() }
-            val file = File(dir, "update.apk")
-            val sha = download(rel.apk.apiUrl, file)
-            rel.checksum?.let { c ->
-                val expected = get(c.apiUrl, "application/octet-stream").trim().split(Regex("\\s+")).first().lowercase()
-                if (expected != sha) throw IllegalStateException("checksum mismatch, download discarded")
-            }
-            verifyArchive(file)
-            install(file)
-            "Confirm the installation in the system dialog".also {
-                _state.value = _state.value.copy(downloading = false, message = it)
-            }
-        } catch (t: Throwable) {
-            Log.w(TAG, "update failed", t)
-            "Update failed: ${t.message}".also { _state.value = _state.value.copy(downloading = false, message = it) }
-        }
-    }
-
-    /** The APK must be this app, newer than the installed build. (Android itself checks the signature.) */
-    private fun verifyArchive(file: File) {
-        val pm = context.packageManager
-        val info = pm.getPackageArchiveInfo(file.path, 0) ?: throw IllegalStateException("downloaded file is not a valid APK")
-        if (info.packageName != context.packageName) throw IllegalStateException("APK is for ${info.packageName}")
-        val installed = pm.getPackageInfo(context.packageName, 0)
-        val newCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else @Suppress("DEPRECATION") info.versionCode.toLong()
-        val oldCode = if (Build.VERSION.SDK_INT >= 28) installed.longVersionCode else @Suppress("DEPRECATION") installed.versionCode.toLong()
-        if (newCode <= oldCode) throw IllegalStateException("APK versionCode $newCode is not newer than installed $oldCode")
-    }
-
-    private fun install(file: File) {
-        val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName)
-            // Lets later self-updates skip the dialog once this app is the installer of record (Android 12+).
-            if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-        }
-        val id = installer.createSession(params)
-        installer.openSession(id).use { s ->
-            s.openWrite("base.apk", 0, file.length()).use { out -> file.inputStream().use { it.copyTo(out) }; s.fsync(out) }
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-            val pi = PendingIntent.getBroadcast(context, id, Intent(context, UpdateInstallReceiver::class.java), flags)
-            s.commit(pi.intentSender)
+    /**
+     * Opens the verified HTTPS GitHub Release page in the user's browser so the app never needs
+     * REQUEST_INSTALL_PACKAGES or self-installation privileges.
+     */
+    fun openReleaseInBrowser(rel: ReleaseInfo): String {
+        val url = rel.htmlUrl.takeIf { isSecureUpdateUrl(it) } ?: "https://github.com/$repo/releases/latest"
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return "Opened release ${rel.version} in browser".also {
+            _state.value = _state.value.copy(message = it)
         }
     }
 
@@ -229,43 +182,8 @@ class UpdateManager(private val context: Context) {
         try { c.inputStream.bufferedReader().readText() } finally { c.disconnect() }
     }
 
-    /** Streams [url] into [dest]; returns the lowercase hex SHA-256. */
-    private fun download(url: String, dest: File): String {
-        val c = connect(url, "application/octet-stream")
-        val md = MessageDigest.getInstance("SHA-256")
-        try {
-            c.inputStream.use { input ->
-                dest.outputStream().use { out ->
-                    val buf = ByteArray(64 * 1024); var total = 0L; var lastReport = 0L
-                    while (true) {
-                        val n = input.read(buf); if (n < 0) break
-                        out.write(buf, 0, n); md.update(buf, 0, n); total += n
-                        if (total - lastReport > 512 * 1024) { lastReport = total; _state.value = _state.value.copy(downloadedBytes = total) }
-                    }
-                    _state.value = _state.value.copy(downloadedBytes = total)
-                }
-            }
-        } finally { c.disconnect() }
-        return md.digest().joinToString("") { "%02x".format(it) }
-    }
-
     companion object {
         private const val TAG = "UpdateManager"
         fun isSecureUpdateUrl(url: String): Boolean = url.startsWith("https://", ignoreCase = true)
-    }
-}
-
-/** Receives the PackageInstaller result and shows the system confirmation when Android asks for it. */
-class UpdateInstallReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                val confirm: Intent? = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                else @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
-                confirm?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            }
-            PackageInstaller.STATUS_SUCCESS -> Log.i("UpdateManager", "update installed")
-            else -> Log.w("UpdateManager", "install status $status: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
-        }
     }
 }

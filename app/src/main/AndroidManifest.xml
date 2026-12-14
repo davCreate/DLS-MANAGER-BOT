@@ -8,7 +8,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Network is used ONLY to check GitHub Releases for app updates. Gameplay and learning stay on the device. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".DlsAutopilotApp"
@@ -64,9 +63,5 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service" />
         </service>
-        <!-- Result of a self-update install session (shows the system confirmation dialog). -->
-        <receiver
-            android:name=".update.UpdateInstallReceiver"
-            android:exported="false" />
     </application>
 </manifest>
